@@ -27,10 +27,15 @@ collections:
     extension: mdx
     format: frontmatter
     slug: "{{fields.title | slugify}}"
-    # Preview runs in Decap's own iframe (the default). That is what
-    # `CMS.registerPreviewStyle()` in preview-templates.js expects — frameless
-    # would inject the compiled site CSS into the admin UI itself. The Ignite UI
-    # custom elements are carried into the iframe by the injector in index.html.
+    # The custom preview template (registerPreviewTemplate('blog', ...) in
+    # preview-templates.js) throws React #130 on render for some content, which
+    # surfaces as the "There's been an error" dialog AFTER a successful save —
+    # the entry is written, but the preview re-render crashes. Disabling the
+    # preview pane removes that crash entirely; saving/editing is unaffected and
+    # the published site renders the content normally. Re-enable once the preview
+    # template is hardened against undefined nodes.
+    editor:
+      preview: false
     fields:
       - { label: Title, name: title, widget: string }
       - { label: Description, name: description, widget: text, required: false }
