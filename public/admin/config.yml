@@ -207,6 +207,16 @@ collections:
         name: body
         widget: markdown
         required: false
+        # Force RAW markdown mode. The rich-text (Slate) editor serializes its
+        # value back to markdown on save, and certain content makes that
+        # serializer emit an undefined node -> React #130 ("There's been an
+        # error") on save. Raw mode edits the markdown string directly, so there
+        # is no Slate value to mis-serialize and large pastes are safe.
+        # Trade-off: the registered editor-component toolbar buttons (Badge, etc.)
+        # only appear in rich_text mode; in raw mode you type the tags by hand.
+        modes: ['raw']
+        # Sanitize the preview HTML so a stray construct can't crash the pane.
+        sanitize_preview: true
         # Custom component blocks below are registered in /admin/index.html via
         # CMS.registerEditorComponent so editors insert them from the toolbar.
 
