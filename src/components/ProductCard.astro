@@ -1,0 +1,24 @@
+---
+interface Props {
+  heading?: string;
+  subtitle?: string;
+  cta?: string;
+  href?: string;
+}
+
+const { heading = 'Ignite UI', subtitle = 'Web Components', cta = 'Learn more', href = '#' } = Astro.props;
+---
+
+<div class="igd-card">
+  <h3>{heading}</h3>
+  <p class="igd-card__subtitle">{subtitle}</p>
+  <div class="igd-card__content"><slot /></div>
+  <div class="igd-card__actions">
+    <igc-button href={href} variant="contained">{cta}</igc-button>
+  </div>
+</div>
+
+<script>
+  import { defineComponents, IgcButtonComponent } from 'igniteui-webcomponents';
+  defineComponents(IgcButtonComponent);
+</script>

@@ -1,0 +1,89 @@
+---
+/**
+ * "Related Articles" cards at the end of a post.
+ *
+ * Uses the posts the author picked in `relatedPosts`; if they picked none, it
+ * falls back to other posts sharing a tag (then to the most recent), so the
+ * section is never empty for want of curation.
+ */
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { getPublicImageSize } from '../lib/image-size';
+
+interface Props {
+  current: CollectionEntry<'blog'>;
+  limit?: number;
+}
+
+const { current, limit = 3 } = Astro.props;
+
+const all = (await getCollection('blog', (p) => !p.data.draft)).filter((p) => p.id !== current.id);
+const byId = new Map(all.map((p) => [p.id, p]));
+
+const picked = current.data.relatedPosts
+  .map((id) => byId.get(id))
+  .filter((p): p is CollectionEntry<'blog'> => Boolean(p));
+
+const tags = new Set(current.data.tags);
+const sharesATag = (p: CollectionEntry<'blog'>) => p.data.tags.some((t) => tags.has(t));
+
+const byDate = (a: CollectionEntry<'blog'>, b: CollectionEntry<'blog'>) =>
+  (b.data.publishDate?.getTime() ?? 0) - (a.data.publishDate?.getTime() ?? 0);
+
+// Author's picks first, then tag matches, then anything recent — no duplicates.
+const seen = new Set(picked.map((p) => p.id));
+const filler = [...all.filter(sharesATag).sort(byDate), ...all.sort(byDate)].filter((p) => {
+  if (seen.has(p.id)) return false;
+  seen.add(p.id);
+  return true;
+});
+
+const posts = [...picked, ...filler].slice(0, limit);
+
+const cards = await Promise.all(
+  posts.map(async (post) => ({
+    post,
+    image: post.data.heroImage ?? post.data.seo?.ogImage ?? null,
+    size: await getPublicImageSize(post.data.heroImage ?? post.data.seo?.ogImage),
+  })),
+);
+---
+
+{
+  cards.length > 0 && (
+    <section class="igd-related" aria-labelledby="relatedArticles">
+      <h2 id="relatedArticles">Related Articles</h2>
+      <div class="igd-related__grid">
+        {cards.map(({ post, image, size }) => (
+          <article class="igd-related__card">
+            <a href={`/blog/${post.id}/`}>
+              {image ? (
+                <img
+                  class="igd-related__media"
+                  src={image}
+                  alt=""
+                  width={size?.width}
+                  height={size?.height}
+                  loading="lazy"
+                  decoding="async"
+                />
+              ) : (
+                <div class="igd-related__media igd-related__media--empty" aria-hidden="true" />
+              )}
+              <h3>{post.data.title}</h3>
+            </a>
+            {post.data.description && <p>{post.data.description}</p>}
+            {post.data.publishDate && (
+              <time datetime={post.data.publishDate.toISOString().slice(0, 10)}>
+                {post.data.publishDate.toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })}
+              </time>
+            )}
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}

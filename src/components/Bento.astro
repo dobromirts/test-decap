@@ -1,0 +1,22 @@
+---
+/**
+ * A bento layout: a uniform column grid whose cells can span extra columns or
+ * rows to build a varied, dashboard-style arrangement. Children must be
+ * <BentoItem>. Where <Grid> is strictly equal cells, Bento is the "some tiles
+ * are bigger" case — feature callouts, stat walls, mixed-weight highlights.
+ *
+ * `grid-auto-flow: dense` (in layout.css) backfills gaps a large tile leaves,
+ * and every span collapses on narrow screens so the arrangement never breaks
+ * the mobile view.
+ */
+interface Props {
+  columns?: '3' | '4' | '6';
+  gap?: 'sm' | 'md' | 'lg';
+}
+
+const { columns = '4', gap = 'md' } = Astro.props;
+---
+
+<div class:list={['igd-bento', `igd-bento--cols-${columns}`, `igd-gap--${gap}`]}>
+  <slot />
+</div>

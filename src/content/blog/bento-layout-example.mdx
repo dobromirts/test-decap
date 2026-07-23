@@ -1,0 +1,95 @@
+---
+title: Bento layout example
+description: A worked example of the Bento, Grid and Columns layout blocks.
+publishDate: 2026-07-23T00:00:00.000Z
+draft: false
+author: Infragistics
+section: Uncategorized
+tags:
+  - layout
+  - bento
+seo:
+  noindex: false
+content:
+  - type: bento
+    columns: "4"
+    gap: md
+    cells:
+      - body: >-
+          <igc-tree><igc-tree-item label="Getting
+          started"></igc-tree-item><igc-tree-item
+          label="Components"></igc-tree-item><igc-tree-item label="API
+          reference"></igc-tree-item></igc-tree>
+
+
+          <DocsAside type="warning" title="dwadawda">
+
+          dawdawdawwda
+
+          </DocsAside>
+
+
+          ### Ignite UI
+
+
+          The complete UI toolkit — grids, charts, and 100+ components across
+
+          Angular, React, Web Components and Blazor.
+
+
+
+
+          <igc-button variant="contained" href="#">Get started</igc-button>
+        colSpan: "2"
+        rowSpan: "2"
+        feature: true
+      - body: |-
+          ### Grids
+
+          High-performance data grids.
+        colSpan: "1"
+        rowSpan: "1"
+        feature: false
+      - body: |-
+          ### Charts
+
+          60+ chart types.
+        colSpan: "1"
+        rowSpan: "1"
+        feature: false
+      - body: |-
+          ### App Builder
+
+          Design-to-code, low-code app development.
+        colSpan: "2"
+        rowSpan: "1"
+        feature: false
+  - type: grid
+    columns: "3"
+    gap: md
+    variant: card
+    cells:
+      - |-
+        ### Fast
+
+        Static-first output.
+      - |-
+        ### Themeable
+
+        Bootstrap, Material, Fluent, Indigo.
+      - |-
+        ### Accessible
+
+        WAI-ARIA compliant components.
+  - type: columns
+    layout: 67-33
+    align: start
+    gap: md
+    cells:
+      - |-
+        The wide column holds the main narrative — a paragraph or two of body
+        copy that carries the argument, with the narrow column beside it.
+
+        ![](/uploads/platfrom-package-select.gif)
+      - "A sidebar aside: a stat, a pull quote, or a short callout."
+---

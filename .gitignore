@@ -1,0 +1,22 @@
+# build output
+dist/
+.astro/
+
+# dependencies
+node_modules/
+
+# host adapters / caches
+.vercel/
+.netlify/
+.output/
+
+# env & logs
+.env
+.env.*
+!.env.example
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db

@@ -1,0 +1,106 @@
+---
+/**
+ * Full-bleed post header: breadcrumb, title, standfirst, author, date and
+ * reading time — mirroring the `blog-header` band on infragistics.com/blogs.
+ *
+ * Everything here comes from frontmatter, so it is page chrome rather than body
+ * content — authors fill the fields in the CMS sidebar and never lay it out.
+ */
+import { getPublicImageSize } from '../lib/image-size';
+
+interface Props {
+  title: string;
+  description?: string;
+  section?: string;
+  author?: string;
+  authorUrl?: string | null;
+  authorAvatar?: string | null;
+  publishDate?: Date | null;
+  updatedDate?: Date | null;
+  readingTime?: number;
+  image?: string | null;
+}
+
+const {
+  title,
+  description,
+  section,
+  author,
+  authorUrl,
+  authorAvatar,
+  publishDate,
+  updatedDate,
+  readingTime,
+  image,
+} = Astro.props;
+
+const shown = updatedDate ?? publishDate;
+const dateLabel = shown
+  ? shown.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  : undefined;
+const dateAttr = shown?.toISOString().slice(0, 10);
+
+const imageSize = await getPublicImageSize(image);
+const avatarSize = await getPublicImageSize(authorAvatar);
+---
+
+<div class="igd-hero">
+  <div class="igd-hero__inner">
+    <nav class="igd-hero__crumbs" aria-label="Breadcrumb">
+      <a href="/blog">Blog</a>
+      {section && <><span class="igd-hero__sep">/</span><span>{section}</span></>}
+      <span class="igd-hero__sep">/</span>
+      <span class="igd-hero__current">{title}</span>
+    </nav>
+
+    <div class="igd-hero__body">
+      {
+        image && (
+          <div class="igd-hero__media">
+            <img
+              src={image}
+              alt=""
+              width={imageSize?.width}
+              height={imageSize?.height}
+              decoding="async"
+            />
+          </div>
+        )
+      }
+
+      <div class="igd-hero__text">
+        <h1>{title}</h1>
+        {description && <p class="igd-hero__standfirst">{description}</p>}
+
+        <div class="igd-hero__meta">
+          {
+            author && (
+              <span class="igd-hero__author">
+                {authorAvatar && (
+                  <img
+                    class="igd-hero__avatar"
+                    src={authorAvatar}
+                    alt=""
+                    width={avatarSize?.width ?? 30}
+                    height={avatarSize?.height ?? 30}
+                    decoding="async"
+                  />
+                )}
+                {authorUrl ? <a href={authorUrl}>{author}</a> : author}
+              </span>
+            )
+          }
+          {
+            dateLabel && (
+              <time datetime={dateAttr}>
+                {updatedDate ? 'Last updated ' : ''}
+                {dateLabel}
+              </time>
+            )
+          }
+          {readingTime && <span>{readingTime} min read</span>}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Content Manager</title>
+  </head>
+  <body>
+    <!-- Decap CMS -->
+    <script src="https://unpkg.com/decap-cms@^3.6.0/dist/decap-cms.js"></script>
+
+    <!-- Register the Ignite UI web components in the MAIN admin window (covers
+         the frameless preview case). Self-hosted bundle (no external CDN) —
+         regenerate with: npm run build:preview -->
+    <script src="/admin/igc-preview.js"></script>
+
+    <!-- marked: used by preview templates to render markdown outside widgetFor -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- High-fidelity blog preview: reproduces the real layout DOM and loads the
+         compiled site CSS (npm run build:preview-css). Must come after Decap. -->
+    <script src="/admin/preview-templates.js"></script>
+
+    <script>
+      // Decap may still render the preview inside a same-origin <iframe>, which
+      // has its OWN customElements registry. So we also inject the local bundle
+      // into every preview iframe. Decap re-creates the preview document on each
+      // render (wiping injected scripts), so we keep re-checking and re-inject
+      // whenever the iframe's registry doesn't yet know <igc-rating>.
+      function injectIntoPreviewFrames() {
+        document.querySelectorAll('iframe').forEach((frame) => {
+          let win, doc;
+          try {
+            win = frame.contentWindow;
+            doc = frame.contentDocument;
+          } catch (e) {
+            return; // cross-origin — skip
+          }
+          if (!win || !doc || !doc.head) return;
+          if (win.customElements && win.customElements.get('igc-rating')) return;
+          if (doc.getElementById('igc-preview-bundle')) return;
+          const s = doc.createElement('script');
+          s.id = 'igc-preview-bundle';
+          s.src = '/admin/igc-preview.js';
+          doc.head.appendChild(s);
+        });
+      }
+      new MutationObserver(injectIntoPreviewFrames).observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+      setInterval(injectIntoPreviewFrames, 500);
+    </script>
+
+    <script>
+      // --- Custom editor components ---------------------------------------
+      // Each one adds an item to the rich-text toolbar. `toBlock` is the MDX
+      // string written into the .mdx body; `pattern` parses it back on load.
+      // This is Decap's mechanism for inserting custom components — one
+      // registration per component (more manual than Keystatic).
+
+      // Ensure the Ignite UI web-component definitions are loaded in the given
+      // document (the preview may run in an iframe with its OWN customElements
+      // registry, so a definition in the main window doesn't reach it).
+      function ensureIgc(doc) {
+        if (!doc || !doc.defaultView || !doc.head) return;
+        // No CSS injection here any more: preview-templates.js registers
+        // /admin/igc-preview.css through CMS.registerPreviewStyle(), which is
+        // Decap's supported route into the preview document. And no per-element
+        // colour overrides — configureTheme('bootstrap','light') in the bundle
+        // ships each component's own compiled theme, so they use library
+        // defaults. This function now does one thing: get the definitions into
+        // a document that lacks them.
+        if (doc.defaultView.customElements.get('igc-rating')) return;
+        if (doc.getElementById('igc-preview-bundle')) return;
+        const s = doc.createElement('script');
+        s.id = 'igc-preview-bundle';
+        s.src = '/admin/igc-preview.js';
+        doc.head.appendChild(s);
+      }
+
+      // The preview renderer strips unknown custom elements from strings AND
+      // does not reliably run React refs on toPreview nodes. So toPreview emits
+      // a PLAIN <div> "marker" (sanitizer-safe) carrying the data it needs, and
+      // a global observer below "hydrates" each marker by building the REAL
+      // custom element inside it. This survives sanitization and re-renders.
+      function igcMarker(type, props) {
+        return h('div', {
+          className: 'igc-marker',
+          'data-igc': type,
+          'data-props': JSON.stringify(props),
+        });
+      }
+
+      // Builders create the real DOM (incl. custom elements) for each marker.
+      const igcBuilders = {
+        badge: (doc, p) => {
+          const text = p.variant === 'opensource'
+            ? 'Open Source'
+            : p.variant.charAt(0).toUpperCase() + p.variant.slice(1);
+          const el = doc.createElement('igc-badge');
+          el.textContent = text;
+          return el;
+        },
+        rating: (doc, p) => {
+          const wrap = doc.createElement('div');
+          const label = doc.createElement('span');
+          label.setAttribute('style', 'font:600 13px sans-serif;display:block;margin-bottom:4px');
+          label.textContent = p.label;
+          const rating = doc.createElement('igc-rating');
+          rating.setAttribute('value', String(p.value));
+          rating.setAttribute('max', String(p.max));
+          rating.setAttribute('label', p.label);
+          wrap.appendChild(label);
+          wrap.appendChild(rating);
+          return wrap;
+        },
+        'product-card': (doc, p) => {
+          const card = doc.createElement('div');
+          card.setAttribute('style', 'border:1px solid #d0d7de;border-radius:8px;padding:16px;max-width:420px');
+          const h3 = doc.createElement('h3');
+          h3.setAttribute('style', 'margin:0 0 2px');
+          h3.textContent = p.heading;
+          const sub = doc.createElement('p');
+          sub.setAttribute('style', 'margin:0 0 8px;color:#57606a;font-size:14px');
+          sub.textContent = p.subtitle;
+          const body = doc.createElement('p');
+          body.setAttribute('style', 'margin:0 0 12px');
+          body.textContent = p.text;
+          const btn = doc.createElement('igc-button');
+          btn.setAttribute('href', p.href);
+          btn.setAttribute('variant', 'contained');
+          btn.textContent = p.cta;
+          card.appendChild(h3);
+          card.appendChild(sub);
+          card.appendChild(body);
+          card.appendChild(btn);
+          return card;
+        },
+        // Standalone Ignite UI button.
+        button: (doc, p) => {
+          const btn = doc.createElement('igc-button');
+          btn.setAttribute('variant', p.variant || 'contained');
+          if (p.href) btn.setAttribute('href', p.href);
+          btn.textContent = p.label;
+          return btn;
+        },
+        // Real Ignite UI card built from the library sub-components.
+        card: (doc, p) => {
+          const card = doc.createElement('igc-card');
+          card.style.maxWidth = '420px';
+          const header = doc.createElement('igc-card-header');
+          const title = doc.createElement('h3');
+          title.setAttribute('slot', 'title');
+          title.textContent = p.heading;
+          const subtitle = doc.createElement('h5');
+          subtitle.setAttribute('slot', 'subtitle');
+          subtitle.textContent = p.subtitle;
+          header.appendChild(title);
+          header.appendChild(subtitle);
+          const content = doc.createElement('igc-card-content');
+          const para = doc.createElement('p');
+          para.textContent = p.text;
+          content.appendChild(para);
+          card.appendChild(header);
+          card.appendChild(content);
+          if (p.cta) {
+            const actions = doc.createElement('igc-card-actions');
+            const btn = doc.createElement('igc-button');
+            btn.setAttribute('variant', 'flat');
+            if (p.href) btn.setAttribute('href', p.href);
+            btn.textContent = p.cta;
+            actions.appendChild(btn);
+            card.appendChild(actions);
+          }
+          return card;
+        },
+        // Ignite UI tree with one item per comma-separated label.
+        tree: (doc, p) => {
+          const tree = doc.createElement('igc-tree');
+          String(p.items || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .forEach((label) => {
+              const item = doc.createElement('igc-tree-item');
+              item.setAttribute('label', label);
+              tree.appendChild(item);
+            });
+          return tree;
+        },
+      };
+
+      // Find un-hydrated markers in a document and replace their contents with
+      // the real element. Runs for the main document and any same-origin
+      // preview iframes.
+      function hydrateIgcMarkers() {
+        const docs = [document];
+        document.querySelectorAll('iframe').forEach((f) => {
+          try { if (f.contentDocument) docs.push(f.contentDocument); } catch (e) {}
+        });
+        docs.forEach((doc) => {
+          const markers = doc.querySelectorAll('.igc-marker:not([data-igc-done])');
+          if (!markers.length) return;
+          ensureIgc(doc);
+          markers.forEach((node) => {
+            const type = node.getAttribute('data-igc');
+            const build = igcBuilders[type];
+            if (!build) return;
+            let props = {};
+            try { props = JSON.parse(node.getAttribute('data-props') || '{}'); } catch (e) {}
+            node.setAttribute('data-igc-done', '1');
+            node.innerHTML = '';
+            node.appendChild(build(doc, props));
+          });
+        });
+      }
+      new MutationObserver(hydrateIgcMarkers).observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+      });
+      setInterval(hydrateIgcMarkers, 400);
+
+      CMS.registerEditorComponent({
+        id: 'badge',
+        label: 'Badge',
+        fields: [
+          {
+            name: 'variant',
+            label: 'Variant',
+            widget: 'select',
+            options: ['preview', 'new', 'updated', 'premium', 'opensource'],
+            default: 'new',
+          },
+        ],
+        pattern: /^<Badge variant="(.*?)"\s*\/>$/,
+        fromBlock: (match) => ({ variant: match[1] }),
+        toBlock: (obj) => `<Badge variant="${obj.variant}" />`,
+        // Emits a sanitizer-safe marker; hydrated into a live <igc-badge>.
+        toPreview: (obj) => igcMarker('badge', obj),
+      });
+
+      CMS.registerEditorComponent({
+        id: 'docs-aside',
+        label: 'Callout (DocsAside)',
+        fields: [
+          {
+            name: 'type',
+            label: 'Type',
+            widget: 'select',
+            options: ['note', 'info', 'warning'],
+            default: 'note',
+          },
+          { name: 'title', label: 'Title (optional)', widget: 'string', required: false },
+          { name: 'text', label: 'Text', widget: 'text' },
+        ],
+        pattern: /^<DocsAside type="(.*?)"(?: title="(.*?)")?>\n([\s\S]*?)\n<\/DocsAside>$/,
+        fromBlock: (match) => ({ type: match[1], title: match[2] || '', text: match[3] }),
+        toBlock: (obj) =>
+          `<DocsAside type="${obj.type}"${obj.title ? ` title="${obj.title}"` : ''}>\n${obj.text}\n</DocsAside>`,
+        toPreview: (obj) => `[DocsAside ${obj.type}] ${obj.title || ''}\n${obj.text}`,
+      });
+
+      CMS.registerEditorComponent({
+        id: 'platform-block',
+        label: 'Platform block',
+        fields: [
+          { name: 'for', label: 'Platforms (comma separated)', widget: 'string', default: 'React' },
+          { name: 'text', label: 'Text', widget: 'text' },
+        ],
+        pattern: /^<PlatformBlock for="(.*?)">\n([\s\S]*?)\n<\/PlatformBlock>$/,
+        fromBlock: (match) => ({ for: match[1], text: match[2] }),
+        toBlock: (obj) => `<PlatformBlock for="${obj.for}">\n${obj.text}\n</PlatformBlock>`,
+        toPreview: (obj) => `[PlatformBlock for=${obj.for}]\n${obj.text}`,
+      });
+
+      CMS.registerEditorComponent({
+        id: 'igc-rating',
+        label: 'Ignite UI Rating',
+        fields: [
+          { name: 'label', label: 'Label', widget: 'string', default: 'Rating' },
+          { name: 'value', label: 'Value', widget: 'number', default: 3, value_type: 'int' },
+          { name: 'max', label: 'Max', widget: 'number', default: 5, value_type: 'int' },
+        ],
+        // Emits the RAW <igc-rating> custom element directly (no .astro wrapper).
+        // The element is registered globally in BaseLayout.astro.
+        pattern: /^<igc-rating label="(.*?)" value="(\d+)" max="(\d+)"><\/igc-rating>$/,
+        fromBlock: (match) => ({ label: match[1], value: Number(match[2]), max: Number(match[3]) }),
+        toBlock: (obj) => `<igc-rating label="${obj.label}" value="${obj.value}" max="${obj.max}"></igc-rating>`,
+        // Emits a sanitizer-safe marker; hydrated into live <igc-rating> stars.
+        toPreview: (obj) => igcMarker('rating', obj),
+      });
+
+      CMS.registerEditorComponent({
+        id: 'product-card',
+        label: 'Product Card (Ignite UI Button)',
+        fields: [
+          { name: 'heading', label: 'Heading', widget: 'string', default: 'Ignite UI' },
+          { name: 'subtitle', label: 'Subtitle', widget: 'string', default: 'Web Components' },
+          { name: 'cta', label: 'Button label', widget: 'string', default: 'Learn more' },
+          { name: 'href', label: 'Button link', widget: 'string', default: '#' },
+          { name: 'text', label: 'Body text', widget: 'text' },
+        ],
+        pattern:
+          /^<ProductCard heading="(.*?)" subtitle="(.*?)" cta="(.*?)" href="(.*?)">\n([\s\S]*?)\n<\/ProductCard>$/,
+        fromBlock: (match) => ({
+          heading: match[1],
+          subtitle: match[2],
+          cta: match[3],
+          href: match[4],
+          text: match[5],
+        }),
+        toBlock: (obj) =>
+          `<ProductCard heading="${obj.heading}" subtitle="${obj.subtitle}" cta="${obj.cta}" href="${obj.href}">\n${obj.text}\n</ProductCard>`,
+        // Emits a sanitizer-safe marker; hydrated into a card with <igc-button>.
+        toPreview: (obj) => igcMarker('product-card', obj),
+      });
+
+      CMS.registerEditorComponent({
+        id: 'igc-button',
+        label: 'Ignite UI Button',
+        fields: [
+          { name: 'label', label: 'Label', widget: 'string', default: 'Get started' },
+          {
+            name: 'variant',
+            label: 'Variant',
+            widget: 'select',
+            options: ['contained', 'outlined', 'flat'],
+            default: 'contained',
+          },
+          { name: 'href', label: 'Link', widget: 'string', default: '#' },
+        ],
+        pattern: /^<igc-button variant="(.*?)" href="(.*?)">([\s\S]*?)<\/igc-button>$/,
+        fromBlock: (match) => ({ variant: match[1], href: match[2], label: match[3] }),
+        toBlock: (obj) =>
+          `<igc-button variant="${obj.variant}" href="${obj.href}">${obj.label}</igc-button>`,
+        toPreview: (obj) => igcMarker('button', obj),
+      });
+
+      CMS.registerEditorComponent({
+        id: 'igc-card',
+        label: 'Ignite UI Card',
+        fields: [
+          { name: 'heading', label: 'Heading', widget: 'string', default: 'Ignite UI' },
+          { name: 'subtitle', label: 'Subtitle', widget: 'string', default: 'Web Components' },
+          { name: 'text', label: 'Body text', widget: 'text', default: 'A themed card built from the library card components.' },
+          { name: 'cta', label: 'Button label (optional)', widget: 'string', required: false, default: 'Learn more' },
+          { name: 'href', label: 'Button link', widget: 'string', required: false, default: '#' },
+        ],
+        pattern:
+          /^<igc-card><igc-card-header><h3 slot="title">([\s\S]*?)<\/h3><h5 slot="subtitle">([\s\S]*?)<\/h5><\/igc-card-header><igc-card-content><p>([\s\S]*?)<\/p><\/igc-card-content>(?:<igc-card-actions><igc-button variant="flat" href="([\s\S]*?)">([\s\S]*?)<\/igc-button><\/igc-card-actions>)?<\/igc-card>$/,
+        fromBlock: (match) => ({
+          heading: match[1],
+          subtitle: match[2],
+          text: match[3],
+          href: match[4] || '',
+          cta: match[5] || '',
+        }),
+        toBlock: (obj) =>
+          `<igc-card><igc-card-header><h3 slot="title">${obj.heading}</h3><h5 slot="subtitle">${obj.subtitle}</h5></igc-card-header><igc-card-content><p>${obj.text}</p></igc-card-content>` +
+          (obj.cta
+            ? `<igc-card-actions><igc-button variant="flat" href="${obj.href || '#'}">${obj.cta}</igc-button></igc-card-actions>`
+            : '') +
+          `</igc-card>`,
+        toPreview: (obj) => igcMarker('card', obj),
+      });
+
+      CMS.registerEditorComponent({
+        id: 'igc-tree',
+        label: 'Ignite UI Tree',
+        fields: [
+          {
+            name: 'items',
+            label: 'Items (comma separated)',
+            widget: 'string',
+            default: 'Getting started, Components, API reference',
+          },
+        ],
+        // Round-trips the flat item list; the builder splits it into tree items.
+        pattern: /^<igc-tree>((?:<igc-tree-item label="[^"]*"><\/igc-tree-item>)*)<\/igc-tree>$/,
+        fromBlock: (match) => {
+          const labels = [];
+          const re = /<igc-tree-item label="([^"]*)"><\/igc-tree-item>/g;
+          let m;
+          while ((m = re.exec(match[1]))) labels.push(m[1]);
+          return { items: labels.join(', ') };
+        },
+        toBlock: (obj) =>
+          `<igc-tree>` +
+          String(obj.items || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .map((label) => `<igc-tree-item label="${label}"></igc-tree-item>`)
+            .join('') +
+          `</igc-tree>`,
+        toPreview: (obj) => igcMarker('tree', obj),
+      });
+    </script>
+  </body>
+</html>

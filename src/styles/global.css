@@ -1,0 +1,332 @@
+:root {
+  --bg: #0b0e14;
+  --panel: #131722;
+  --text: #e6e9ef;
+  --muted: #9aa4b2;
+  --border: #222735;
+  --accent: #6366f1;
+  color-scheme: dark;
+  /* Titillium Web — the Infragistics brand typeface, loaded in BaseLayout.astro.
+     Also points the Ignite UI web components at it. Swap here + the <link> to
+     change the site font. */
+  --ig-font-family: 'Titillium Web', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: 'Titillium Web', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+}
+.site-header {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.site-header a { color: var(--text); text-decoration: none; font-weight: 600; }
+.site-header a:hover { color: var(--accent); }
+.site-header .spacer { flex: 1; }
+.site-header .cms-link { color: var(--accent); }
+main { max-width: 60rem; margin: 0 auto; padding: 2rem 1.5rem; }
+a { color: var(--accent); }
+.prose h1 { font-size: 2rem; }
+.prose .lead { color: var(--muted); font-size: 1.15rem; }
+
+/* DocsAside */
+.igd-aside {
+  display: flex;
+  gap: 0.75rem;
+  padding: 1rem 1.15rem;
+  border-radius: 0.6rem;
+  margin: 1.25rem 0;
+  border: 1px solid transparent;
+}
+.igd-aside__icon { font-size: 1.15rem; line-height: 1.4; }
+.igd-aside__title { display: block; font-weight: 700; margin-bottom: 0.25rem; }
+.igd-aside--note    { background: #12203a; border-color: #1e3a5f; }
+.igd-aside--info    { background: #0f2a24; border-color: #155e4a; }
+.igd-aside--warning { background: #33240b; border-color: #7a5312; }
+
+/* PlatformBlock */
+.igd-platform-block { border-left: 3px solid var(--accent); padding-left: 1rem; margin: 1rem 0; }
+
+/* Rating */
+.igd-rating { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; }
+.igd-rating__label { color: var(--muted); }
+
+/* Card */
+.igd-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  margin: 1.5rem 0;
+}
+.igd-card h3 { margin: 0 0 0.25rem; }
+.igd-card__subtitle { margin: 0 0 0.75rem; color: var(--muted); }
+.igd-card__actions { margin-top: 1rem; }
+
+/* Columns, Grid and Bento now live in `layout.css`, the single source of truth
+   shared by the page (BaseLayout.astro) and the Decap preview pane
+   (registerPreviewStyle in preview-templates.js). Editing geometry here would
+   reintroduce the drift between edit mode and the live page. */
+
+/* Native markdown images (Keystatic's built-in image button). The width/height
+   attributes are the real pixel size, so `height: auto` is required to keep the
+   aspect ratio while `max-width` scales it down to the column. */
+.igd-content-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.5rem 0;
+  border-radius: 0.4rem;
+}
+
+/* Figure — width/height on the <img> are the image's real pixel size, so the
+   browser reserves space; max-width on the <figure> sets the display size. */
+.igd-figure { margin: 1.5rem 0; }
+.igd-figure img { width: 100%; height: auto; display: block; border-radius: 0.4rem; }
+.igd-figure figcaption { color: var(--muted); font-size: 0.875rem; margin-top: 0.5rem; }
+.igd-figure--center { margin-inline: auto; }
+.igd-figure--center figcaption { text-align: center; }
+.igd-figure--left { margin-inline: 0 auto; }
+.igd-figure--right { margin-inline: auto 0; }
+.igd-figure--right figcaption { text-align: right; }
+
+
+/* Blog index — filter bar + card grid. Cards are hidden with the `hidden`
+   attribute rather than a class, so the browser's own semantics apply and a
+   filtered-out card is removed from the accessibility tree too. */
+.igd-index-filters { display: flex; flex-direction: column; gap: 0.75rem; margin: 1.5rem 0; }
+.igd-index-facet { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.igd-index-facet--tags { padding-top: 0.75rem; border-top: 1px solid var(--border); }
+
+.igd-pill,
+.igd-chip {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 2rem;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.igd-chip { font-size: 0.8rem; padding: 0.25rem 0.7rem; color: var(--muted); }
+.igd-pill:hover,
+.igd-chip:hover { border-color: var(--accent); color: var(--accent); }
+.igd-pill.is-active,
+.igd-chip.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.igd-pill__count { opacity: 0.6; font-variant-numeric: tabular-nums; margin-left: 0.15rem; }
+
+.igd-index-status { color: var(--muted); font-size: 0.85rem; margin: 0 0 1rem; }
+
+.igd-index-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+.igd-index-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 1rem;
+}
+/* `display: flex` above is an author rule and so outranks the UA stylesheet's
+   `[hidden] { display: none }` — without this the filter sets `hidden` on every
+   non-matching card and none of them actually disappear. */
+.igd-index-card[hidden] { display: none; }
+.igd-index-card__link { text-decoration: none; color: inherit; }
+.igd-index-card__media {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1140 / 425;
+  object-fit: cover;
+  display: block;
+}
+.igd-index-card__media--empty { background: linear-gradient(135deg, #2d2a90, #4f46e5); }
+.igd-index-card h2 { font-size: 1.05rem; margin: 1rem 1rem 0.5rem; line-height: 1.3; }
+.igd-index-card__link:hover h2 { color: var(--accent); }
+
+.igd-index-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 1rem 0.5rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.igd-index-card__section {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  padding: 0.1rem 0.45rem;
+  color: var(--text);
+}
+.igd-index-card__excerpt {
+  margin: 0 1rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  flex: 1;
+}
+.igd-index-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 1rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.igd-index-card__tags { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+.igd-index-empty { color: var(--muted); }
+.igd-index-empty button {
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+@media (max-width: 62rem) {
+  .igd-index-grid { grid-template-columns: 1fr; }
+}
+
+/* CTA banner — the one content block with no existing component to reuse. */
+.igd-cta {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 0.6rem;
+  padding: 1.25rem 1.5rem;
+  margin: 2rem 0;
+}
+.igd-cta__headline { margin: 0 0 0.35rem; font-weight: 700; font-size: 1.1rem; }
+.igd-cta__msg { margin: 0 0 1rem; color: var(--muted); }
+.igd-cta__button {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
+  padding: 0.5rem 1.1rem;
+  border-radius: 0.4rem;
+  font-weight: 600;
+}
+
+/* ---- Post layout: hero band + left TOC rail (ported from Keystatic) ------- */
+main.igd-main--full { max-width: none; padding: 0; }
+
+.igd-post-layout {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+  display: grid;
+  /* TOC rail on the LEFT, article on the right; DOM stays content-first. */
+  grid-template-columns: 16rem minmax(0, 1fr);
+  gap: 3rem;
+  align-items: start;
+}
+.igd-post-body { min-width: 0; grid-column: 2; grid-row: 1; }
+.igd-post-aside { position: sticky; top: 2rem; grid-column: 1; grid-row: 1; }
+
+.igd-toc { border-right: 2px solid var(--border); padding-right: 1rem; }
+.igd-toc__heading { font-weight: 700; margin: 0 0 0.75rem; font-size: 0.95rem; }
+.igd-toc ul { list-style: none; margin: 0; padding: 0; }
+.igd-toc__item { margin-bottom: 0.5rem; font-size: 0.875rem; line-height: 1.4; }
+.igd-toc__item--sub { padding-left: 0.85rem; }
+.igd-toc a { color: var(--muted); text-decoration: none; }
+.igd-toc a:hover { color: var(--accent); }
+.igd-toc a.is-active { color: var(--accent); font-weight: 600; }
+
+.igd-hero {
+  background: linear-gradient(135deg, #2d2a90, #4f46e5);
+  color: #fff;
+  padding: 3rem 1.5rem;
+}
+.igd-hero__inner { max-width: 72rem; margin: 0 auto; }
+.igd-hero__crumbs { font-size: 0.875rem; opacity: 0.85; margin-bottom: 1.25rem; }
+.igd-hero__crumbs a { color: #fff; text-decoration: underline; }
+.igd-hero__sep { margin: 0 0.4rem; opacity: 0.6; }
+.igd-hero__current { opacity: 0.85; }
+.igd-hero__body { display: flex; gap: 2.5rem; align-items: flex-start; }
+.igd-hero__media { flex: 0 0 clamp(8rem, 22%, 16rem); }
+.igd-hero__media img { width: 100%; height: auto; border-radius: 0.5rem; display: block; }
+.igd-hero__text { flex: 1; min-width: 0; }
+.igd-hero__text h1 { margin: 0 0 1rem; font-size: clamp(1.75rem, 3.5vw, 2.5rem); line-height: 1.2; }
+.igd-hero__standfirst { margin: 0 0 1.5rem; font-size: 1.05rem; opacity: 0.92; }
+.igd-hero__meta {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 1.25rem; font-size: 0.875rem; font-weight: 600;
+}
+.igd-hero__author { display: inline-flex; align-items: center; gap: 0.5rem; }
+.igd-hero__avatar { width: 30px; height: 30px; border-radius: 50%; display: block; }
+.igd-hero__meta a { color: #fff; text-decoration: underline; }
+
+@media (max-width: 62rem) {
+  .igd-post-layout { grid-template-columns: 1fr; }
+  .igd-post-body { grid-column: 1; grid-row: auto; }
+  .igd-post-aside { position: static; grid-column: 1; grid-row: auto; }
+  .igd-toc { border-right: none; padding-right: 0; }
+}
+@media (max-width: 48rem) {
+  .igd-hero__body { flex-direction: column; gap: 1.5rem; }
+  .igd-hero__media { flex: none; max-width: 10rem; }
+}
+
+/* Article images: never exceed the prose column, keep aspect ratio, and center.
+   The migrated posts use markdown images (plain <img> in .prose, no override),
+   so this is what caps their width to the article. */
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.5rem auto;
+  border-radius: 0.4rem;
+}
+
+/* Related articles (ported from Keystatic) + the footer band that wraps it. */
+.igd-post-footer { max-width: 76rem; margin: 0 auto; padding: 0 1.5rem 3rem; }
+.igd-related h2 { font-size: 1.5rem; margin: 0 0 1.5rem; }
+.igd-related__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+.igd-related__card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 1rem;
+}
+.igd-related__card a { text-decoration: none; color: inherit; }
+.igd-related__media {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1140 / 425;
+  object-fit: cover;
+  display: block;
+}
+.igd-related__media--empty { background: linear-gradient(135deg, #2d2a90, #4f46e5); }
+.igd-related__card h3 { font-size: 1.05rem; margin: 1rem 1rem 0.5rem; line-height: 1.3; }
+.igd-related__card a:hover h3 { color: var(--accent); }
+.igd-related__card p {
+  margin: 0 1rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  flex: 1;
+}
+.igd-related__card time { margin: 0 1rem; color: var(--muted); font-size: 0.8rem; }
+@media (max-width: 62rem) {
+  .igd-related__grid { grid-template-columns: 1fr; }
+}

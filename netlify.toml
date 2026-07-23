@@ -1,0 +1,13 @@
+# Netlify build config for the Decap + Astro POC.
+#
+# The admin preview pane loads assets that `astro build` does NOT produce, so the
+# order matters: build:preview -> build -> build:preview-css (which reads dist/).
+[build]
+  command = "npm run build:preview && npm run build && npm run build:preview-css"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+  # SITE_URL is set in the Netlify UI (Site configuration → Environment variables)
+  # to the site's real URL, e.g. https://your-site.netlify.app — used for
+  # canonical / og:url tags. Setting it here would hardcode the wrong value.

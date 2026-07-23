@@ -1,0 +1,33 @@
+---
+/**
+ * An equal-cell grid that wraps.
+ *
+ * Where <Columns> is a fixed ratio of hand-placed cells for editorial
+ * side-by-side prose, <Grid> takes any number of uniform cells — card walls,
+ * feature lists, stat rows — and reflows them. The column count is the maximum
+ * on wide screens; narrower viewports step it down rather than shrinking cells
+ * past readability.
+ *
+ * The cell style prop is `variant`, not `style`: in MDX `style` is the HTML
+ * attribute and JSX expects an object there, so a string would be a trap.
+ */
+interface Props {
+  columns?: '2' | '3' | '4';
+  gap?: 'sm' | 'md' | 'lg';
+  /** `card` gives each cell the panel background and border used elsewhere. */
+  variant?: 'plain' | 'card';
+}
+
+const { columns = '3', gap = 'md', variant = 'plain' } = Astro.props;
+---
+
+<div
+  class:list={[
+    'igd-grid',
+    `igd-grid--cols-${columns}`,
+    `igd-grid--${variant}`,
+    `igd-gap--${gap}`,
+  ]}
+>
+  <slot />
+</div>

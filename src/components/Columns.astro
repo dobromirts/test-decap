@@ -1,0 +1,37 @@
+---
+/**
+ * A constrained multi-column row.
+ *
+ * Deliberately not a free-form positioner: authors pick one of the ratios and
+ * the grid stacks on narrow screens, so a layout chosen in the CMS can't break
+ * the responsive design. Children must be <Column> — Keystatic enforces that
+ * through a `repeating` content component.
+ *
+ * For an arbitrary number of equal, reflowing cells use <Grid> instead.
+ */
+type Layout =
+  | '50-50'
+  | '33-67'
+  | '67-33'
+  | '25-75'
+  | '75-25'
+  | '33-33-33'
+  | '25-50-25'
+  | '25-25-25-25';
+
+interface Props {
+  layout?: Layout;
+  /** Vertical alignment of the columns against each other. */
+  align?: 'start' | 'center' | 'stretch';
+  gap?: 'sm' | 'md' | 'lg';
+}
+
+const { layout = '50-50', align = 'start', gap = 'md' } = Astro.props;
+---
+
+<div
+  class:list={['igd-columns', `igd-columns--${layout}`, `igd-gap--${gap}`]}
+  style={`align-items:${align}`}
+>
+  <slot />
+</div>

@@ -1,0 +1,43 @@
+---
+title: Building docs with Ignite UI Web Components
+description: A demo post authored through the CMS, mixing custom components and Ignite UI web components.
+publishDate: 2026-07-20
+draft: false
+seo:
+  title: Building docs with Ignite UI
+  description: Demo of custom MDX components and Ignite UI web components in a CMS.
+  ogImage: ''
+  noindex: false
+---
+
+Welcome! This post mixes prose with **custom components** inserted from the CMS.
+
+<DocsAside type="info" title="Heads up">
+This callout is a custom Astro component (DocsAside), inserted from the Decap editor component menu.
+</DocsAside>
+
+Status badges render via the Ignite UI `igc-badge` element: <Badge variant="new" /> and <Badge variant="premium" />.
+
+<PlatformBlock for="React">
+This paragraph only shows for the React platform (set via PUBLIC_PLATFORM).
+</PlatformBlock>
+
+## Ignite UI Web Components
+
+<igc-rating label="Developer happiness" value="4" max="5"></igc-rating>
+
+<ProductCard heading="Ignite UI" subtitle="90+ Web Components" cta="Get started" href="https://www.infragistics.com/products/ignite-ui-web-components">
+Build fast, data-rich apps with the Ignite UI web components library.
+</ProductCard>
+
+### Button
+
+<igc-button variant="contained" href="https://www.infragistics.com/products/ignite-ui-web-components">Get started</igc-button>
+
+### Card
+
+<igc-card><igc-card-header><h3 slot="title">Ignite UI</h3><h5 slot="subtitle">Web Components</h5></igc-card-header><igc-card-content><p>A themed card built from the library card components.</p></igc-card-content><igc-card-actions><igc-button variant="flat" href="#">Learn more</igc-button></igc-card-actions></igc-card>
+
+### Tree
+
+<igc-tree><igc-tree-item label="Getting started"></igc-tree-item><igc-tree-item label="Components"></igc-tree-item><igc-tree-item label="API reference"></igc-tree-item></igc-tree>

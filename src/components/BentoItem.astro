@@ -1,0 +1,25 @@
+---
+/**
+ * A single tile inside <Bento>. `colSpan`/`rowSpan` make it larger than the
+ * base cell; `feature` gives it accent emphasis for the hero tile. All spans
+ * collapse on narrow screens (see layout.css).
+ */
+interface Props {
+  colSpan?: '1' | '2' | '3';
+  rowSpan?: '1' | '2';
+  feature?: boolean;
+}
+
+const { colSpan = '1', rowSpan = '1', feature = false } = Astro.props;
+---
+
+<div
+  class:list={[
+    'igd-bento__item',
+    colSpan !== '1' && `igd-bento__item--col-${colSpan}`,
+    rowSpan === '2' && 'igd-bento__item--row-2',
+    feature && 'igd-bento__item--feature',
+  ]}
+>
+  <slot />
+</div>

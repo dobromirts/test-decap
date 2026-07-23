@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Decap CMS + Astro POC">
+  <h1>Decap CMS + Astro POC</h1>
+  <p class="lead">
+    A proof of concept showing the Git-based Decap CMS managing blog content that
+    mixes custom Astro components and Ignite UI web components.
+  </p>
+  <ul>
+    <li><a href="/blog">Browse the blog</a></li>
+    <li><a href="/admin/">Open the Decap Admin UI</a> (markdown editor + custom editor components)</li>
+  </ul>
+  <p>
+    Custom components registered as Decap editor components: <code>Badge</code>,
+    <code>DocsAside</code>, <code>PlatformBlock</code>, <code>IgcRating</code>,
+    <code>ProductCard</code>.
+  </p>
+</BaseLayout>

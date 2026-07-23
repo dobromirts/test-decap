@@ -1,0 +1,111 @@
+---
+title: Ignite UI for Angular 22 Released – Derived Grid Themes
+description: >-
+  Angular 22 introduces derived grid themes, Excel filtering theme functions,
+  and updated Select positioning with two breaking changes requiring migration
+  attention.
+publishDate: 2026-06-29
+draft: false
+author: Radoslav Mirchev
+heroImage: https://static.infragistics.com/marketing/Website/blogs/infragistics-blog-icon.svg
+section: Product Releases
+tags:
+  - Angular
+  - Grids
+  - Theming
+  - Releases
+seo:
+  noindex: false
+  ogImage: https://static.infragistics.com/marketing/Website/blogs/infragistics-blog-icon.svg
+---
+Ignite UI for Angular 22 ships derived themes for the Data Grid — set three color properties on `grid-theme()` and nested buttons, inputs, chips, and scrollbars realign automatically — plus a dedicated `excel-filtering-theme()` function and an updated Select dropdown position. Two default changes need attention on upgrade: input type is now `box` (`ng update` preserves the old line look), and Select positioning moved to `AutoPositionStrategy`.
+
+## Derived Grid Themes
+
+Ignite UI for Angular 22 introduces derived themes for the `IgxGrid` and its internal components.
+
+Styling a grid previously meant theming each nested control on its own. Now, when you pass `$background`, `$foreground`, and `$accent-color` to `grid-theme()` and include the result with `tokens()`, the grid's nested buttons, icons, inputs, dropdowns, checkboxes, scrollbars, and chips derive their tokens from the parent theme. `$foreground` is optional: omit it and it is derived as a contrast color for the background.
+
+Derived themes cover the Grid, Pivot Grid, Excel Filtering, Grid Toolbar, Paginator, Column Actions, and the Query Builder and Advanced Filtering Dialog, and apply through the existing component theme mixins with no extra mixin call. You can still scope a theme to one compound component by passing the same color properties to its own theme function.
+
+```scss
+$grid-theme: grid-theme(
+    $schema: $schema,
+    $background: #ffffff,
+    $foreground: #1f2937,
+    $accent-color: #0061a8
+);
+
+igx-grid {
+    @include tokens($grid-theme);
+}
+```
+
+The same pattern applies when defining a Hierarchical Grid custom theme or styling the Tree Grid.
+
+## Excel Style Filtering Theme
+
+A dedicated `excel-filtering-theme()` function now styles Excel Style Filtering directly.
+
+Use it instead of the Excel-filtering color properties that previously lived on `grid-theme()`. The generated tokens are scoped to the Excel Style Filtering UI and its nested controls, so you can give the filtering experience its own background and accent without overriding the grid's theme.
+
+```scss
+$excel-filtering-theme: excel-filtering-theme(
+    $schema: $schema,
+    $background: #f4f6fb,
+    $accent-color: #0061a8
+);
+
+igx-grid-excel-style-filtering,
+.igx-excel-filter__secondary {
+    @include tokens($excel-filtering-theme);
+}
+```
+
+## Select Component
+
+The Select dropdown now opens below the input – or above it when there is not enough space – using `AutoPositionStrategy`.
+
+This makes `IgxSelectComponent` consistent with other connected components. The previous default overlapped the selected item's text over the input. If you rely on that behavior, the new publicly exported `IgxSelectOverlapPositionStrategy` restores it through `overlaySettings`.
+
+```typescript
+this.select.overlaySettings = {
+    positionStrategy: new IgxSelectOverlapPositionStrategy(this.select)
+};
+```
+
+## ⚠️ Breaking Changes & Migration
+
+<DocsAside type="warning" title="Two default changes need attention on upgrade">
+  The default input type changed from `line` to `box`, and the Select default positioning moved to `AutoPositionStrategy`. `ng update` handles the first automatically; the second has no automatic migration.
+</DocsAside>
+
+### Default input type changed from line to box
+
+**Affected:** `IgxInputGroupComponent`, `IgxSelectComponent`, `IgxDatePickerComponent`, `IgxDateRangePickerComponent`, `IgxTimePickerComponent`
+
+**What changed:** the default `type` is now `box` instead of `line`.
+
+**Migration:** `ng update` adds `type="line"` to existing instances that do not already set `type` explicitly, preserving their current appearance. New instances default to `box`.
+
+### Select default positioning changed
+
+**Affected:** `IgxSelectComponent`
+
+**What changed:** the default positioning strategy moved from the internal overlap strategy to `AutoPositionStrategy`; the dropdown now opens below or above the input rather than over it.
+
+**Migration:** this change has no automatic migration. To keep the previous overlap behavior, set `overlaySettings` with `IgxSelectOverlapPositionStrategy` (see the Select component section above).
+
+## Install Ignite UI for Angular 22
+
+```bash
+# Fresh install
+npm install igniteui-angular@22.0.0
+
+# Upgrade existing project
+ng update igniteui-angular@22.0.0
+```
+
+## Get Started with Ignite UI for Angular 22
+
+Upgrade with `ng update`, then theme a grid and its nested controls from a single parent theme.
