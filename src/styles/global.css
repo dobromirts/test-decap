@@ -1,11 +1,12 @@
 :root {
-  --bg: #0b0e14;
-  --panel: #131722;
-  --text: #e6e9ef;
-  --muted: #9aa4b2;
-  --border: #222735;
-  --accent: #6366f1;
-  color-scheme: dark;
+  /* Light Infragistics blog palette (matches infragistics.com/blogs). */
+  --bg: #ffffff;
+  --panel: #f5f7fa;
+  --text: #16181d;
+  --muted: #5b6472;
+  --border: #e3e7ee;
+  --accent: #0b6fc2;
+  color-scheme: light;
   /* Titillium Web — the Infragistics brand typeface, loaded in BaseLayout.astro.
      Also points the Ignite UI web components at it. Swap here + the <link> to
      change the site font. */
@@ -47,9 +48,9 @@ a { color: var(--accent); }
 }
 .igd-aside__icon { font-size: 1.15rem; line-height: 1.4; }
 .igd-aside__title { display: block; font-weight: 700; margin-bottom: 0.25rem; }
-.igd-aside--note    { background: #12203a; border-color: #1e3a5f; }
-.igd-aside--info    { background: #0f2a24; border-color: #155e4a; }
-.igd-aside--warning { background: #33240b; border-color: #7a5312; }
+.igd-aside--note    { background: #eef4ff; border-color: #cfe0ff; }
+.igd-aside--info    { background: #e9f7f2; border-color: #bfe6d8; }
+.igd-aside--warning { background: #fff6e6; border-color: #ffe0a3; }
 
 /* PlatformBlock */
 .igd-platform-block { border-left: 3px solid var(--accent); padding-left: 1rem; margin: 1rem 0; }
@@ -153,7 +154,7 @@ a { color: var(--accent); }
   object-fit: cover;
   display: block;
 }
-.igd-index-card__media--empty { background: linear-gradient(135deg, #2d2a90, #4f46e5); }
+.igd-index-card__media--empty { background: linear-gradient(135deg, #eef1f6, #dfe6f2); }
 .igd-index-card h2 { font-size: 1.05rem; margin: 1rem 1rem 0.5rem; line-height: 1.3; }
 .igd-index-card__link:hover h2 { color: var(--accent); }
 
@@ -250,29 +251,92 @@ main.igd-main--full { max-width: none; padding: 0; }
 .igd-toc a:hover { color: var(--accent); }
 .igd-toc a.is-active { color: var(--accent); font-weight: 600; }
 
+/* Clean, light post header — matches infragistics.com/blogs (white background,
+   dark title, gray metadata, small featured image beside the text). */
 .igd-hero {
-  background: linear-gradient(135deg, #2d2a90, #4f46e5);
-  color: #fff;
-  padding: 3rem 1.5rem;
+  background: #fff;
+  color: var(--text);
+  padding: 2.5rem 1.5rem 2rem;
+  border-bottom: 1px solid var(--border);
 }
 .igd-hero__inner { max-width: 72rem; margin: 0 auto; }
-.igd-hero__crumbs { font-size: 0.875rem; opacity: 0.85; margin-bottom: 1.25rem; }
-.igd-hero__crumbs a { color: #fff; text-decoration: underline; }
-.igd-hero__sep { margin: 0 0.4rem; opacity: 0.6; }
-.igd-hero__current { opacity: 0.85; }
-.igd-hero__body { display: flex; gap: 2.5rem; align-items: flex-start; }
-.igd-hero__media { flex: 0 0 clamp(8rem, 22%, 16rem); }
-.igd-hero__media img { width: 100%; height: auto; border-radius: 0.5rem; display: block; }
+.igd-hero__crumbs { font-size: 0.85rem; color: var(--muted); margin-bottom: 1rem; }
+.igd-hero__crumbs a { color: var(--accent); text-decoration: none; }
+.igd-hero__crumbs a:hover { text-decoration: underline; }
+.igd-hero__sep { margin: 0 0.4rem; color: var(--muted); opacity: 0.55; }
+.igd-hero__current { color: var(--muted); }
+.igd-hero__body { display: flex; gap: 2rem; align-items: center; }
+.igd-hero__media { flex: 0 0 auto; width: clamp(5rem, 12%, 8rem); }
+.igd-hero__media img { width: 100%; height: auto; display: block; }
 .igd-hero__text { flex: 1; min-width: 0; }
-.igd-hero__text h1 { margin: 0 0 1rem; font-size: clamp(1.75rem, 3.5vw, 2.5rem); line-height: 1.2; }
-.igd-hero__standfirst { margin: 0 0 1.5rem; font-size: 1.05rem; opacity: 0.92; }
+.igd-hero__text h1 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.75rem, 3.5vw, 2.6rem);
+  line-height: 1.15;
+  color: var(--text);
+  font-weight: 700;
+}
+.igd-hero__standfirst { margin: 0 0 1.25rem; font-size: 1.1rem; line-height: 1.5; color: #3a414c; }
 .igd-hero__meta {
   display: flex; flex-wrap: wrap; align-items: center;
-  gap: 1.25rem; font-size: 0.875rem; font-weight: 600;
+  gap: 1rem; font-size: 0.85rem; font-weight: 600; color: var(--muted);
 }
 .igd-hero__author { display: inline-flex; align-items: center; gap: 0.5rem; }
 .igd-hero__avatar { width: 30px; height: 30px; border-radius: 50%; display: block; }
-.igd-hero__meta a { color: #fff; text-decoration: underline; }
+.igd-hero__meta a { color: var(--accent); text-decoration: none; }
+.igd-hero__meta a:hover { text-decoration: underline; }
+
+/* Release template: social share row (mirrors infragistics.com/blogs). Sits in
+   its own band just below the hero, right-aligned within the content width. */
+.igd-share {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.igd-share__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  background: transparent;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.igd-share__btn:hover {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Release template: category / tag pills at the foot of the article. */
+.igd-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 2.5rem 0 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+.igd-cats__pill {
+  display: inline-block;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.igd-cats__pill:hover { color: var(--accent); border-color: var(--accent); }
 
 @media (max-width: 62rem) {
   .igd-post-layout { grid-template-columns: 1fr; }
@@ -317,7 +381,7 @@ main.igd-main--full { max-width: none; padding: 0; }
   object-fit: cover;
   display: block;
 }
-.igd-related__media--empty { background: linear-gradient(135deg, #2d2a90, #4f46e5); }
+.igd-related__media--empty { background: linear-gradient(135deg, #eef1f6, #dfe6f2); }
 .igd-related__card h3 { font-size: 1.05rem; margin: 1rem 1rem 0.5rem; line-height: 1.3; }
 .igd-related__card a:hover h3 { color: var(--accent); }
 .igd-related__card p {

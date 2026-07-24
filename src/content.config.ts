@@ -10,6 +10,12 @@ const seoBase = {
   title: z.string().optional(),
   description: z.string().optional(),
   ogImage: z.string().nullable().optional(),
+  // Focus/SEO keywords carried over from an imported article's `focus_keywords`.
+  keywords: z.array(z.string()).default([]),
+  // Extra JSON-LD emitted verbatim in a <script type="application/ld+json">.
+  // The importer fills this with a SoftwareApplication node built from an
+  // article's STRUCTURED_RELEASE_METADATA block; editors can also hand-author it.
+  structuredData: z.string().optional(),
   noindex: z.boolean().default(false),
 };
 
@@ -22,6 +28,14 @@ const seoBase = {
  */
 const contentBlock = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), body: z.string().default('') }),
+  // A standalone image (the importer emits one per in-body image so pictures are
+  // their own draggable blocks). `image` is a /uploads/… path or a URL.
+  z.object({
+    type: z.literal('image'),
+    image: z.string().default(''),
+    alt: z.string().default(''),
+    caption: z.string().optional(),
+  }),
   z.object({
     type: z.literal('callout'),
     variant: z.enum(['note', 'info', 'warning']).default('note'),
@@ -68,6 +82,28 @@ const contentBlock = z.discriminatedUnion('type', [
     message: z.string().optional(),
     buttonText: z.string().default('Get started'),
     buttonLink: z.string().default('https://www.infragistics.com'),
+  }),
+  // Ignite UI web-component blocks. Rendered as <igc-*> elements, which
+  // BaseLayout.astro defines globally so they upgrade on the client.
+  z.object({
+    type: z.literal('rating'),
+    label: z.string().default('Rating'),
+    value: z.coerce.number().default(3),
+    max: z.coerce.number().default(5),
+  }),
+  z.object({
+    type: z.literal('button'),
+    label: z.string().default('Get started'),
+    variant: z.enum(['contained', 'outlined', 'flat']).default('contained'),
+    href: z.string().default('#'),
+  }),
+  z.object({
+    type: z.literal('card'),
+    heading: z.string().default('Ignite UI'),
+    subtitle: z.string().optional(),
+    text: z.string().default(''),
+    cta: z.string().optional(),
+    href: z.string().optional(),
   }),
 ]);
 

@@ -8,6 +8,11 @@ export default defineConfig({
   // real URL (e.g. https://your-site.netlify.app). Falls back to the dev origin.
   site: process.env.SITE_URL,
   integrations: [mdx()],
+  markdown: {
+    // Light code theme to match the light Infragistics blog look. (@astrojs/mdx
+    // inherits this markdown config by default.)
+    shikiConfig: { theme: 'github-light' },
+  },
   vite: {
     css: {
       preprocessorOptions: {

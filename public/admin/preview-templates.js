@@ -85,7 +85,7 @@
    * The pane is narrow, so the responsive breakpoints in layout.css collapse
    * the grid here exactly as they do on a phone-width page (still WYSIWYG).
    */
-  function renderBlock(b, i) {
+  function renderBlock(b, i, state) {
     // Decap's `field:` (singular) writes scalars, so a columns/grid cell IS the
     // markdown string. Bento cells use `fields:` (plural) → objects.
     var cells = b.cells || [];
@@ -94,6 +94,14 @@
     switch (b.type) {
       case 'text':
         return h('div', { key: i, dangerouslySetInnerHTML: { __html: md(b.body) } });
+
+      case 'image':
+        return h(
+          'figure',
+          { key: i, className: 'igd-figure' },
+          h('img', { src: asset(b.image || '', state), alt: b.alt || '' }),
+          b.caption ? h('figcaption', {}, b.caption) : null,
+        );
 
       case 'callout':
         return h(
@@ -163,6 +171,35 @@
           h('a', { className: 'igd-cta__button', href: b.buttonLink || '#' }, b.buttonText || 'Get started'),
         );
 
+      // Ignite UI web-component blocks. The <igc-*> definitions are injected into
+      // the preview iframe by index.html, so they upgrade here as on the page.
+      case 'rating':
+        return h(
+          'div',
+          { key: i, className: 'igd-rating' },
+          b.label ? h('span', { className: 'igd-rating__label' }, b.label) : null,
+          h('igc-rating', { label: b.label || '', value: String(b.value != null ? b.value : 3), max: String(b.max != null ? b.max : 5) }),
+        );
+
+      case 'button':
+        return h('igc-button', { key: i, variant: b.variant || 'contained', href: b.href || '#' }, b.label || 'Get started');
+
+      case 'card':
+        return h(
+          'igc-card',
+          { key: i, style: { maxWidth: '420px', margin: '1.5rem 0' } },
+          h(
+            'igc-card-header',
+            {},
+            h('h3', { slot: 'title' }, b.heading || ''),
+            b.subtitle ? h('h5', { slot: 'subtitle' }, b.subtitle) : null,
+          ),
+          h('igc-card-content', {}, h('p', {}, b.text || '')),
+          b.cta
+            ? h('igc-card-actions', {}, h('igc-button', { variant: 'flat', href: b.href || '#' }, b.cta))
+            : null,
+        );
+
       default:
         return h('pre', { key: i }, JSON.stringify(b, null, 2));
     }
@@ -178,71 +215,99 @@
 
       var title = g('title') || '';
       var desc = g('description') || '';
-      var hero = asset(g('heroImage') || '', state);
+      // Fall back to the Infragistics blog icon when no hero image is set, so
+      // one always shows (mirrors DEFAULT_HERO in [...slug].astro).
+      var heroImg = asset(
+        g('heroImage') || 'https://static.infragistics.com/marketing/Website/blogs/infragistics-blog-icon.svg',
+        state,
+      );
       var author = g('author') || '';
       var section = g('section') || '';
       var date = g('publishDate') || '';
       var tagsImm = e.getIn(['data', 'tags']);
       var tags = tagsImm && tagsImm.toJS ? tagsImm.toJS() : [];
 
-      // Same precedence as [...slug].astro: blocks win, else the MDX body.
-      // widgetFor('body') renders through Decap's own pipeline, which is what
-      // keeps the registered editor components live in the fallback path.
+      // Blocks win, else the Markdown body via `marked` (an HTML string — no
+      // React component types, so this preview cannot throw React #130 the way
+      // widgetFor('body') did).
       var listImm = e.getIn(['data', 'content']);
       var blocks = listImm && listImm.toJS ? listImm.toJS() : [];
+      var rawBody = g('body') || '';
       var body =
         blocks && blocks.length
           ? blocks.map(function (b, i) {
-              return renderBlock(b, i);
+              return renderBlock(b, i, state);
             })
-          : this.props.widgetFor('body');
+          : h('div', { className: 'igd-md-body', dangerouslySetInnerHTML: { __html: md(rawBody) } });
 
-      var meta =
-        section || date || author
-          ? h(
-              'p',
-              { className: 'igd-index-card__meta', style: { margin: '0 0 1rem' } },
-              section ? h('span', { className: 'igd-index-card__section' }, section) : null,
-              date ? h('time', {}, String(date).slice(0, 10)) : null,
-              author ? h('span', {}, author) : null,
-            )
-          : null;
-
-      var tagsBox =
-        tags && tags.length
-          ? h(
-              'p',
-              { className: 'igd-index-card__footer', style: { margin: '2rem 0 0' } },
-              h(
-                'span',
-                { className: 'igd-index-card__tags' },
-                tags.map(function (t, i) {
-                  return h('span', { key: i, className: 'igd-index-card__tag' }, '#' + t);
-                }),
-              ),
-            )
-          : null;
-
-      // Same element/class chain as BaseLayout.astro + [...slug].astro, so the
-      // compiled site CSS applies without a single preview-only rule.
-      return h(
-        'main',
-        {},
+      // Styled hero — mirrors BlogHero.astro's DOM so the compiled site CSS
+      // (registered below) styles it: breadcrumb, media, title, standfirst, meta.
+      var heroDom = h(
+        'div',
+        { className: 'igd-hero' },
         h(
-          'article',
-          { className: 'prose' },
-          h('h1', {}, title),
-          desc ? h('p', { className: 'lead' }, desc) : null,
-          meta,
-          hero
-            ? h('img', {
-                src: hero,
-                alt: '',
-                style: { width: '100%', height: 'auto', borderRadius: '0.4rem', margin: '1.5rem 0' },
-              })
-            : null,
-          body,
-          tagsBox,
+          'div',
+          { className: 'igd-hero__inner' },
+          h(
+            'nav',
+            { className: 'igd-hero__crumbs' },
+            h('a', { href: '#' }, 'Blog'),
+            section ? h('span', { className: 'igd-hero__sep' }, '/') : null,
+            section ? h('span', {}, section) : null,
+            h('span', { className: 'igd-hero__sep' }, '/'),
+            h('span', { className: 'igd-hero__current' }, title),
+          ),
+          h(
+            'div',
+            { className: 'igd-hero__body' },
+            heroImg ? h('div', { className: 'igd-hero__media' }, h('img', { src: heroImg, alt: '' })) : null,
+            h(
+              'div',
+              { className: 'igd-hero__text' },
+              h('h1', {}, title),
+              desc ? h('p', { className: 'igd-hero__standfirst' }, desc) : null,
+              author || date
+                ? h(
+                    'div',
+                    { className: 'igd-hero__meta' },
+                    author ? h('span', { className: 'igd-hero__author' }, author) : null,
+                    date ? h('time', {}, String(date).slice(0, 10)) : null,
+                  )
+                : null,
+            ),
+          ),
+        ),
+      );
+
+      // Category/tag pills at the foot of the article (mirrors BlogCategories.astro).
+      var pills = [];
+      if (section) pills.push(section);
+      for (var ti = 0; ti < tags.length; ti++) pills.push(tags[ti]);
+      var cats =
+        pills.length
+          ? h(
+              'nav',
+              { className: 'igd-cats' },
+              pills.map(function (p, i) {
+                return h('a', { key: i, className: 'igd-cats__pill', href: '#' }, p);
+              }),
+            )
+          : null;
+
+      // Same element/class chain as [...slug].astro: full-bleed hero, then the
+      // post layout + prose article, so the compiled site CSS applies verbatim.
+      return h(
+        'div',
+        {},
+        heroDom,
+        h(
+          'main',
+          { className: 'igd-main--full' },
+          h(
+            'div',
+            { className: 'igd-post-layout' },
+            h('article', { className: 'prose igd-post-body' }, body, cats),
+          ),
         ),
       );
     },
@@ -268,8 +333,8 @@
   // a colour.
   CMS.registerPreviewStyle(
     [
-      'body{background:var(--bg,#0b0e14);color:var(--text,#e6e9ef);}',
-      'main{max-width:none;padding:1.25rem;}',
+      'body{background:var(--bg,#ffffff);color:var(--text,#16181d);}',
+      'main{max-width:none;padding:0;}',
       '.prose img{max-width:100%;height:auto;}',
     ].join('\n'),
     { raw: true },

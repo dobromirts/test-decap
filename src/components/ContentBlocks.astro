@@ -32,6 +32,8 @@ const rendered = await Promise.all(
       case 'text':
       case 'callout':
         return { block, html: await renderMarkdown(block.body), cells: [] as string[], bento: [] as BentoCell[] };
+      case 'image':
+        return { block, html: '', cells: [] as string[], bento: [] as BentoCell[] };
       case 'columns':
       case 'grid':
         return {
@@ -66,6 +68,14 @@ const rendered = await Promise.all(
     switch (block.type) {
       case 'text':
         return <Fragment set:html={html} />;
+
+      case 'image':
+        return (
+          <figure class="igd-figure">
+            <img src={block.image} alt={block.alt} loading="lazy" decoding="async" />
+            {block.caption && <figcaption>{block.caption}</figcaption>}
+          </figure>
+        );
 
       case 'callout':
         return (
@@ -117,6 +127,41 @@ const rendered = await Promise.all(
               {block.buttonText}
             </a>
           </aside>
+        );
+
+      case 'rating':
+        return (
+          <div class="igd-rating">
+            {block.label && <span class="igd-rating__label">{block.label}</span>}
+            <igc-rating label={block.label} value={String(block.value)} max={String(block.max)}></igc-rating>
+          </div>
+        );
+
+      case 'button':
+        return (
+          <igc-button variant={block.variant} href={block.href}>
+            {block.label}
+          </igc-button>
+        );
+
+      case 'card':
+        return (
+          <igc-card style="max-width:420px;margin:1.5rem 0">
+            <igc-card-header>
+              <h3 slot="title">{block.heading}</h3>
+              {block.subtitle && <h5 slot="subtitle">{block.subtitle}</h5>}
+            </igc-card-header>
+            <igc-card-content>
+              <p>{block.text}</p>
+            </igc-card-content>
+            {block.cta && (
+              <igc-card-actions>
+                <igc-button variant="flat" href={block.href ?? '#'}>
+                  {block.cta}
+                </igc-button>
+              </igc-card-actions>
+            )}
+          </igc-card>
         );
     }
   })

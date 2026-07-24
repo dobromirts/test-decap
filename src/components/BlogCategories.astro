@@ -1,0 +1,30 @@
+---
+/**
+ * Category / tag pills shown at the foot of a post — mirrors the uppercase
+ * category links on infragistics.com/blogs release posts. Each pill links to
+ * the blog index pre-filtered via its query string (?section= / ?tag=).
+ */
+interface Props {
+  section?: string;
+  tags?: readonly string[];
+}
+
+const { section, tags = [] } = Astro.props;
+
+const pills = [
+  ...(section ? [{ label: section, href: `/blog?section=${encodeURIComponent(section)}` }] : []),
+  ...tags.map((t) => ({ label: t, href: `/blog?tag=${encodeURIComponent(t)}` })),
+];
+---
+
+{
+  pills.length > 0 && (
+    <nav class="igd-cats" aria-label="Categories">
+      {pills.map((p) => (
+        <a class="igd-cats__pill" href={p.href}>
+          {p.label}
+        </a>
+      ))}
+    </nav>
+  )
+}

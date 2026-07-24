@@ -27,22 +27,19 @@ collections:
     extension: mdx
     format: frontmatter
     slug: "{{fields.title | slugify}}"
-    # The custom preview template (registerPreviewTemplate('blog', ...) in
-    # preview-templates.js) throws React #130 on render for some content, which
-    # surfaces as the "There's been an error" dialog AFTER a successful save —
-    # the entry is written, but the preview re-render crashes. Disabling the
-    # preview pane removes that crash entirely; saving/editing is unaffected and
-    # the published site renders the content normally. Re-enable once the preview
-    # template is hardened against undefined nodes.
-    editor:
-      preview: false
     fields:
       - { label: Title, name: title, widget: string }
       - { label: Description, name: description, widget: text, required: false }
       - { label: Publish date, name: publishDate, widget: datetime, required: false }
       - { label: Draft, name: draft, widget: boolean, default: false }
       - { label: Author, name: author, widget: string, default: Infragistics, required: false }
-      - { label: Hero image, name: heroImage, widget: image, required: false }
+      # Defaults to the Infragistics blog icon — the same featured image the
+      # production blog headers use. Replace per post with a custom hero.
+      - label: Hero image
+        name: heroImage
+        widget: image
+        required: false
+        default: https://static.infragistics.com/marketing/Website/blogs/infragistics-blog-icon.svg
       # A closed list, not free text: the blog index builds its category filter
       # from this value. Editing the options here changes the taxonomy — the
       # index derives its pills from the posts, so it follows automatically.
@@ -86,6 +83,12 @@ collections:
           - { label: SEO title, name: title, widget: string, required: false }
           - { label: SEO description, name: description, widget: text, required: false }
           - { label: Open Graph image URL, name: ogImage, widget: string, required: false }
+          # Populated from an imported article's `focus_keywords`.
+          - { label: Focus keywords, name: keywords, widget: list, required: false, default: [] }
+          # Extra JSON-LD, rendered verbatim in a <script type="application/ld+json">.
+          # The importer fills this with a SoftwareApplication node from an article's
+          # STRUCTURED_RELEASE_METADATA block; you can also hand-author it.
+          - { label: Structured data (JSON-LD), name: structuredData, widget: text, required: false }
           - { label: Hide from search engines (noindex), name: noindex, widget: boolean, default: false }
       # Block-based body builder (＋ Add → pick a block → drag to reorder).
       #
@@ -99,13 +102,50 @@ collections:
       - name: content
         label: Content blocks
         widget: list
-        required: false
+        # Required — it's the only body surface now (the markdown body is removed),
+        # so "(optional)" is dropped from the label and an empty post can't save.
+        required: true
+        # New-post template: a NEW entry opens pre-seeded with these blocks
+        # (drag to reorder, edit each, ＋ Add more). Delete what you don't need.
+        default:
+          - type: text
+            body: >-
+              Write your intro paragraph here — a one- or two-sentence standfirst
+              that leads the post. It also seeds the excerpt/description.
+          - type: text
+            body: |-
+              ## First section
+
+              Your content for the first section…
+          - type: text
+            body: |-
+              ## Second section
+
+              More content…
+          - type: cta
+            headline: Ready to get started?
+            message: A short line encouraging the next step.
+            buttonText: Get started
+            buttonLink: https://www.infragistics.com
         types:
           - name: text
             label: Text
             summary: '{{fields.body}}'
             fields:
-              - { name: body, label: Text (markdown), widget: markdown }
+              # Plain-text widget (a real textarea), NOT `markdown`: Decap does
+              # not honor `modes: ['raw']` on a markdown widget nested inside a
+              # typed list block — it falls back to the Slate rich-text editor,
+              # which locks up (read-only, toolbar disabled) when it loads
+              # imported markdown. `text` is always editable; the site renders
+              # the value as markdown via ContentBlocks → renderMarkdown.
+              - { name: body, label: Text (markdown), widget: text }
+          - name: image
+            label: Image
+            summary: '{{fields.alt}}'
+            fields:
+              - { name: image, label: Image, widget: image }
+              - { name: alt, label: Alt text, widget: string, required: false }
+              - { name: caption, label: Caption, widget: string, required: false }
           - name: callout
             label: Callout
             summary: '{{fields.variant}}: {{fields.body}}'
@@ -141,7 +181,7 @@ collections:
               - name: cells
                 label: Columns
                 widget: list
-                field: { name: body, label: Column content (markdown), widget: markdown }
+                field: { name: body, label: Column content (markdown), widget: text }
           - name: grid
             label: Grid (equal cells)
             summary: 'Grid — {{fields.columns}} columns'
@@ -164,7 +204,7 @@ collections:
               - name: cells
                 label: Cells
                 widget: list
-                field: { name: body, label: Cell content (markdown), widget: markdown }
+                field: { name: body, label: Cell content (markdown), widget: text }
           # Bento: uniform grid where each tile can span extra columns/rows.
           # Cells use `fields:` (plural) — unlike columns/grid — because a tile
           # carries per-cell span settings, so each cell is an OBJECT.
@@ -187,7 +227,7 @@ collections:
                 widget: list
                 summary: '{{fields.body}}'
                 fields:
-                  - { name: body, label: Tile content (markdown), widget: markdown }
+                  - { name: body, label: Tile content (markdown), widget: text }
                   - name: colSpan
                     label: Column span
                     widget: select
@@ -207,23 +247,95 @@ collections:
               - { name: message, label: Message, widget: text, required: false }
               - { name: buttonText, label: Button text, widget: string, default: Get started }
               - { name: buttonLink, label: Button link, widget: string, default: 'https://www.infragistics.com' }
+          # Ignite UI web-component blocks (rendered as <igc-*> on the site + preview).
+          - name: rating
+            label: Ignite UI Rating
+            summary: '{{fields.label}}: {{fields.value}}/{{fields.max}}'
+            fields:
+              - { name: label, label: Label, widget: string, default: Rating }
+              - { name: value, label: Value, widget: number, default: 3, value_type: int }
+              - { name: max, label: Max, widget: number, default: 5, value_type: int }
+          - name: button
+            label: Ignite UI Button
+            summary: '{{fields.label}}'
+            fields:
+              - { name: label, label: Label, widget: string, default: Get started }
+              - name: variant
+                label: Variant
+                widget: select
+                default: contained
+                options: [contained, outlined, flat]
+              - { name: href, label: Link, widget: string, default: '#' }
+          - name: card
+            label: Ignite UI Card
+            summary: '{{fields.heading}}'
+            fields:
+              - { name: heading, label: Heading, widget: string, default: Ignite UI }
+              - { name: subtitle, label: Subtitle, widget: string, required: false }
+              - { name: text, label: Body text, widget: text, default: '' }
+              - { name: cta, label: Button label (optional), widget: string, required: false }
+              - { name: href, label: Button link, widget: string, required: false, default: '#' }
 
-      - label: Body (markdown — used only when there are no Content blocks above)
-        name: body
-        widget: markdown
-        required: false
-        # Force RAW markdown mode. The rich-text (Slate) editor serializes its
-        # value back to markdown on save, and certain content makes that
-        # serializer emit an undefined node -> React #130 ("There's been an
-        # error") on save. Raw mode edits the markdown string directly, so there
-        # is no Slate value to mis-serialize and large pastes are safe.
-        # Trade-off: the registered editor-component toolbar buttons (Badge, etc.)
-        # only appear in rich_text mode; in raw mode you type the tags by hand.
-        modes: ['raw']
-        # Sanitize the preview HTML so a stray construct can't crash the pane.
-        sanitize_preview: true
-        # Custom component blocks below are registered in /admin/index.html via
-        # CMS.registerEditorComponent so editors insert them from the toolbar.
+#       - label: Body (markdown — used only when there are no Content blocks above)
+#         name: body
+#         widget: markdown
+#         required: false
+#         # Raw markdown mode — the rich-text (Slate) editor's save-time serializer
+#         # emits an undefined node for some content -> React #130 on save. Raw
+#         # edits the string directly, so large pastes are safe.
+#         modes: ['raw']
+#         # Sanitize the preview HTML so a stray construct can't crash the pane.
+#         sanitize_preview: true
+#         # New-post template — Decap seeds the body of a NEW entry with this. It
+#         # mirrors src/content/_templates/infragistics-release-template.mdx MINUS
+#         # the STRUCTURED_RELEASE_METADATA comment (raw <!-- --> breaks the .mdx
+#         # build; that metadata lives in the SEO → Structured data field instead).
+#         default: |
+#           _Excerpt: One-paragraph standfirst — what shipped, who it is for, and the one upgrade note that matters._
+# 
+#           **What's new in PRODUCT NAME VERSION**
+# 
+#           - **Headline feature** — one line on what it does and why it matters.
+#           - **Second feature** — one line.
+#           - **Third feature** — one line.
+# 
+#           ⚠️ Breaking changes in VERSION: short summary (see below)
+#           📦 `npm install PACKAGE@VERSION`
+#           📄 [Full changelog](https://github.com/IgniteUI/REPO/releases)
+# 
+#           ---
+# 
+#           ## First Feature
+# 
+#           Lead sentence introducing the feature, then a short paragraph of context.
+# 
+#           ```shell
+#           npx PACKAGE command
+#           ```
+# 
+#           [Learn more ->](https://www.infragistics.com/)
+# 
+#           ---
+# 
+#           ## Breaking Changes & Migration
+# 
+#           **Short title of the breaking change (VERSION)**
+#           Affected: components / APIs. What changed: one or two sentences.
+#           Migration: what the reader must do (or "no action for existing projects").
+# 
+#           ---
+# 
+#           ## Install PRODUCT NAME VERSION
+# 
+#           ```shell
+#           npm install PACKAGE@VERSION
+#           ```
+# 
+#           ## Get Started
+# 
+#           One or two sentences on the recommended next step, then the CTAs.
+# 
+#           [Get Started ->](https://www.infragistics.com/) · [Full Release Notes](https://github.com/IgniteUI/REPO/releases)
 
   # Gated long-form assets. The landing copy is ordinary MDX; the asset itself
   # is a `file` widget upload, served as a plain static file from public/.
@@ -267,6 +379,10 @@ collections:
           - { label: SEO title, name: title, widget: string, required: false }
           - { label: SEO description, name: description, widget: text, required: false }
           - { label: Open Graph image URL, name: ogImage, widget: string, required: false }
+          # Populated from an imported article's `focus_keywords`.
+          - { label: Focus keywords, name: keywords, widget: list, required: false, default: [] }
+          # Extra JSON-LD, rendered verbatim in a <script type="application/ld+json">.
+          - { label: Structured data (JSON-LD), name: structuredData, widget: text, required: false }
           - { label: Hide from search engines (noindex), name: noindex, widget: boolean, default: false }
       - { label: Body, name: body, widget: markdown }
 
@@ -294,5 +410,9 @@ collections:
           - { label: SEO title, name: title, widget: string, required: false }
           - { label: SEO description, name: description, widget: text, required: false }
           - { label: Open Graph image URL, name: ogImage, widget: string, required: false }
+          # Populated from an imported article's `focus_keywords`.
+          - { label: Focus keywords, name: keywords, widget: list, required: false, default: [] }
+          # Extra JSON-LD, rendered verbatim in a <script type="application/ld+json">.
+          - { label: Structured data (JSON-LD), name: structuredData, widget: text, required: false }
           - { label: Hide from search engines (noindex), name: noindex, widget: boolean, default: false }
       - { label: Body, name: body, widget: markdown }

@@ -44,6 +44,8 @@ interface Props {
     readingTime?: number;
   };
   release?: ReleaseMetadata | null;
+  /** Extra JSON-LD (e.g. from seo.structuredData) emitted verbatim. */
+  structuredData?: string | null;
   /** Lets a page render a full-bleed band (the post hero) past the text column. */
   fullWidth?: boolean;
 }
@@ -57,6 +59,7 @@ const {
   noindex = false,
   article,
   release,
+  structuredData,
   fullWidth = false,
 } = Astro.props;
 
@@ -155,6 +158,7 @@ const jsonLd = article
     }
 
     {jsonLd && <script is:inline type="application/ld+json" set:html={jsonLd} />}
+    {structuredData && <script is:inline type="application/ld+json" set:html={structuredData} />}
     {release && <Fragment set:html={toMetadataComment(release)} />}
   </head>
   <body>

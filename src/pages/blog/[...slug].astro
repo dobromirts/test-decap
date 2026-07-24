@@ -2,6 +2,8 @@
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import BlogHero from '../../components/BlogHero.astro';
+import BlogShare from '../../components/BlogShare.astro';
+import BlogCategories from '../../components/BlogCategories.astro';
 import PostToc from '../../components/PostToc.astro';
 import RelatedArticles from '../../components/RelatedArticles.astro';
 import ContentBlocks from '../../components/ContentBlocks.astro';
@@ -23,13 +25,21 @@ const readingTime = readingTimeMinutes(post.body);
 // body, so posts written before the builder existed render exactly as before.
 const blocks = post.data.content;
 const useBlocks = blocks.length > 0;
+
+const canonical = new URL(`/blog/${post.id}/`, Astro.site ?? Astro.url).href;
+
+// Hero image: fall back to the Infragistics blog icon whenever a post has none
+// (e.g. a custom image was removed) — so a hero image always loads.
+const DEFAULT_HERO = 'https://static.infragistics.com/marketing/Website/blogs/infragistics-blog-icon.svg';
+const heroImage = post.data.heroImage || DEFAULT_HERO;
 ---
 
 <BaseLayout
   title={seo?.title ?? post.data.title}
   description={seo?.description ?? post.data.description}
-  ogImage={seo?.ogImage ?? post.data.heroImage}
+  ogImage={seo?.ogImage ?? heroImage}
   noindex={seo?.noindex}
+  structuredData={seo?.structuredData}
   article={{
     author: post.data.author,
     section: post.data.section,
@@ -46,12 +56,15 @@ const useBlocks = blocks.length > 0;
     author={post.data.author}
     publishDate={post.data.publishDate}
     readingTime={readingTime}
-    image={post.data.heroImage}
+    image={heroImage}
   />
+
+  <BlogShare url={canonical} title={post.data.title} />
 
   <div class="igd-post-layout">
     <article class="prose igd-post-body">
       {useBlocks ? <ContentBlocks blocks={blocks} /> : <Content components={components} />}
+      <BlogCategories section={post.data.section} tags={post.data.tags} />
     </article>
     <aside class="igd-post-aside">
       <PostToc headings={headings} />
