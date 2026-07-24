@@ -34,6 +34,8 @@ interface Props {
   ogImageAlt?: string;
   canonicalUrl?: string | null;
   noindex?: boolean;
+  /** Focus keywords → <meta name="keywords">. Falls back to the article tags. */
+  keywords?: readonly string[];
   /** Set on blog posts; omitted on index pages so they emit no article tags. */
   article?: {
     author?: string;
@@ -55,6 +57,7 @@ const {
   ogImageAlt,
   canonicalUrl,
   noindex = false,
+  keywords,
   article,
   release,
   fullWidth = false,
@@ -67,6 +70,9 @@ const ogImageSize = await getPublicImageSize(ogImage);
 
 const published = isoDateTime(article?.publishDate);
 const modified = isoDateTime(article?.updatedDate) ?? published;
+
+// Focus keywords for <meta name="keywords">; fall back to the article tags.
+const metaKeywords = (keywords?.length ? keywords : (article?.tags ?? [])).join(', ');
 
 const jsonLd = article
   ? toBlogPostingJsonLd(
@@ -103,6 +109,7 @@ const jsonLd = article
     />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
+    {metaKeywords && <meta name="keywords" content={metaKeywords} />}
     <link rel="canonical" href={canonical} />
     <meta
       name="robots"

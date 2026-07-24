@@ -4,8 +4,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import BlogHero from '../../components/BlogHero.astro';
 import PostToc from '../../components/PostToc.astro';
 import RelatedArticles from '../../components/RelatedArticles.astro';
-import ContentBlocks from '../../components/ContentBlocks.astro';
-import { components } from '../../components/mdx-components';
 import { readingTimeMinutes } from '../../lib/reading-time';
 
 export async function getStaticPaths() {
@@ -18,11 +16,6 @@ const { post } = Astro.props;
 const { Content, headings } = await render(post);
 const seo = post.data.seo;
 const readingTime = readingTimeMinutes(post.body);
-
-// Blocks win when the author used the builder; otherwise fall back to the MDX
-// body, so posts written before the builder existed render exactly as before.
-const blocks = post.data.content;
-const useBlocks = blocks.length > 0;
 ---
 
 <BaseLayout
@@ -30,6 +23,7 @@ const useBlocks = blocks.length > 0;
   description={seo?.description ?? post.data.description}
   ogImage={seo?.ogImage ?? post.data.heroImage}
   noindex={seo?.noindex}
+  keywords={seo?.keywords}
   article={{
     author: post.data.author,
     section: post.data.section,
@@ -37,6 +31,7 @@ const useBlocks = blocks.length > 0;
     publishDate: post.data.publishDate,
     readingTime,
   }}
+  release={post.data.release}
   fullWidth
 >
   <BlogHero
@@ -51,7 +46,7 @@ const useBlocks = blocks.length > 0;
 
   <div class="igd-post-layout">
     <article class="prose igd-post-body">
-      {useBlocks ? <ContentBlocks blocks={blocks} /> : <Content components={components} />}
+      <Content />
     </article>
     <aside class="igd-post-aside">
       <PostToc headings={headings} />

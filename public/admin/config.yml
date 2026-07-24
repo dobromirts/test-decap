@@ -24,18 +24,11 @@ collections:
     label_singular: Post
     folder: src/content/blog
     create: true
-    extension: mdx
+    # Plain Markdown — no MDX, no block builder. Posts come from the "⬆ Import
+    # article" button (import.js) or are authored here from the body template.
+    extension: md
     format: frontmatter
     slug: "{{fields.title | slugify}}"
-    # The custom preview template (registerPreviewTemplate('blog', ...) in
-    # preview-templates.js) throws React #130 on render for some content, which
-    # surfaces as the "There's been an error" dialog AFTER a successful save —
-    # the entry is written, but the preview re-render crashes. Disabling the
-    # preview pane removes that crash entirely; saving/editing is unaffected and
-    # the published site renders the content normally. Re-enable once the preview
-    # template is hardened against undefined nodes.
-    editor:
-      preview: false
     fields:
       - { label: Title, name: title, widget: string }
       - { label: Description, name: description, widget: text, required: false }
@@ -44,8 +37,7 @@ collections:
       - { label: Author, name: author, widget: string, default: Infragistics, required: false }
       - { label: Hero image, name: heroImage, widget: image, required: false }
       # A closed list, not free text: the blog index builds its category filter
-      # from this value. Editing the options here changes the taxonomy — the
-      # index derives its pills from the posts, so it follows automatically.
+      # from this value. The index derives its pills from the posts, so it follows.
       - label: Section
         name: section
         widget: select
@@ -86,189 +78,28 @@ collections:
           - { label: SEO title, name: title, widget: string, required: false }
           - { label: SEO description, name: description, widget: text, required: false }
           - { label: Open Graph image URL, name: ogImage, widget: string, required: false }
+          - { label: Focus keywords, name: keywords, widget: list, required: false, default: [] }
           - { label: Hide from search engines (noindex), name: noindex, widget: boolean, default: false }
-      # Block-based body builder (＋ Add → pick a block → drag to reorder).
-      #
-      # This exists because `widget: markdown` below is a single markdown STRING:
-      # its editor components are shortcodes inside that text, so there is no
-      # block handle to drag. The `list` widget is the only Decap widget with
-      # reordering, and `types` lets each item be a different block.
-      #
-      # If any blocks are added here the layout renders THESE and ignores the
-      # markdown body, so existing posts keep working untouched.
-      - name: content
-        label: Content blocks
-        widget: list
-        required: false
-        types:
-          - name: text
-            label: Text
-            summary: '{{fields.body}}'
-            fields:
-              - { name: body, label: Text (markdown), widget: markdown }
-          - name: callout
-            label: Callout
-            summary: '{{fields.variant}}: {{fields.body}}'
-            fields:
-              - name: variant
-                label: Kind
-                widget: select
-                default: note
-                options: [note, info, warning]
-              - { name: title, label: Title, widget: string, required: false }
-              - { name: body, label: Body (markdown), widget: text }
-          # Columns/Grid as block types rather than in-body tags: the author gets
-          # a form per cell and can drag whole rows around.
-          - name: columns
-            label: Columns (side-by-side)
-            summary: 'Columns — {{fields.layout}}'
-            fields:
-              - name: layout
-                label: Layout
-                widget: select
-                default: '50-50'
-                options: ['50-50', '33-67', '67-33', '25-75', '75-25', '33-33-33', '25-50-25', '25-25-25-25']
-              - name: align
-                label: Vertical alignment
-                widget: select
-                default: start
-                options: [start, center, stretch]
-              - name: gap
-                label: Gap
-                widget: select
-                default: md
-                options: [sm, md, lg]
-              - name: cells
-                label: Columns
-                widget: list
-                field: { name: body, label: Column content (markdown), widget: markdown }
-          - name: grid
-            label: Grid (equal cells)
-            summary: 'Grid — {{fields.columns}} columns'
-            fields:
-              - name: columns
-                label: Columns
-                widget: select
-                default: '3'
-                options: ['2', '3', '4']
-              - name: gap
-                label: Gap
-                widget: select
-                default: md
-                options: [sm, md, lg]
-              - name: variant
-                label: Cell style
-                widget: select
-                default: plain
-                options: [plain, card]
-              - name: cells
-                label: Cells
-                widget: list
-                field: { name: body, label: Cell content (markdown), widget: markdown }
-          # Bento: uniform grid where each tile can span extra columns/rows.
-          # Cells use `fields:` (plural) — unlike columns/grid — because a tile
-          # carries per-cell span settings, so each cell is an OBJECT.
-          - name: bento
-            label: Bento (spanning tiles)
-            summary: 'Bento — {{fields.columns}} columns'
-            fields:
-              - name: columns
-                label: Columns
-                widget: select
-                default: '4'
-                options: ['3', '4', '6']
-              - name: gap
-                label: Gap
-                widget: select
-                default: md
-                options: [sm, md, lg]
-              - name: cells
-                label: Tiles
-                widget: list
-                summary: '{{fields.body}}'
-                fields:
-                  - { name: body, label: Tile content (markdown), widget: markdown }
-                  - name: colSpan
-                    label: Column span
-                    widget: select
-                    default: '1'
-                    options: ['1', '2', '3']
-                  - name: rowSpan
-                    label: Row span
-                    widget: select
-                    default: '1'
-                    options: ['1', '2']
-                  - { name: feature, label: Feature tile (accent), widget: boolean, default: false }
-          - name: cta
-            label: CTA banner
-            summary: '{{fields.headline}}'
-            fields:
-              - { name: headline, label: Headline, widget: string }
-              - { name: message, label: Message, widget: text, required: false }
-              - { name: buttonText, label: Button text, widget: string, default: Get started }
-              - { name: buttonLink, label: Button link, widget: string, default: 'https://www.infragistics.com' }
-
-      - label: Body (markdown — used only when there are no Content blocks above)
+      # Raw Markdown body. Raw mode avoids the rich-text (Slate) serializer that
+      # threw React #130 on save; the preview pane renders it via marked (see
+      # preview-templates.js). The `default` is the "new post from a template"
+      # starting point (import an existing article with the ⬆ button instead).
+      - label: Body (Markdown)
         name: body
         widget: markdown
         required: false
-        # Force RAW markdown mode. The rich-text (Slate) editor serializes its
-        # value back to markdown on save, and certain content makes that
-        # serializer emit an undefined node -> React #130 ("There's been an
-        # error") on save. Raw mode edits the markdown string directly, so there
-        # is no Slate value to mis-serialize and large pastes are safe.
-        # Trade-off: the registered editor-component toolbar buttons (Badge, etc.)
-        # only appear in rich_text mode; in raw mode you type the tags by hand.
         modes: ['raw']
-        # Sanitize the preview HTML so a stray construct can't crash the pane.
         sanitize_preview: true
-        # Custom component blocks below are registered in /admin/index.html via
-        # CMS.registerEditorComponent so editors insert them from the toolbar.
+        default: |
+          Write your intro paragraph here — it also seeds the description/excerpt.
 
-  # Gated long-form assets. The landing copy is ordinary MDX; the asset itself
-  # is a `file` widget upload, served as a plain static file from public/.
-  - name: whitepapers
-    label: Whitepapers
-    label_singular: Whitepaper
-    folder: src/content/whitepapers
-    create: true
-    extension: mdx
-    format: frontmatter
-    slug: "{{fields.title | slugify}}"
-    fields:
-      - { label: Title, name: title, widget: string }
-      - { label: Description, name: description, widget: text, required: false }
-      - { label: Publish date, name: publishDate, widget: datetime, required: false }
-      - { label: Draft, name: draft, widget: boolean, default: false }
-      - label: Topic
-        name: topic
-        widget: select
-        default: Uncategorized
-        required: false
-        options:
-          - Uncategorized
-          - Design Systems
-          - App Development
-          - Data Visualization
-          - Productivity
-      - { label: Cover image, name: coverImage, widget: image, required: false }
-      # `file`, not `image` — same upload mechanics, no image-type restriction,
-      # so this accepts the PDF.
-      - { label: Whitepaper file (PDF), name: asset, widget: file, required: false }
-      - { label: Page count, name: pageCount, widget: number, value_type: int, required: false }
-      - { label: Require a form before download, name: gated, widget: boolean, default: true }
-      - { label: Tags, name: tags, widget: list, required: false, default: [] }
-      - label: SEO metadata
-        name: seo
-        widget: object
-        required: false
-        collapsed: true
-        fields:
-          - { label: SEO title, name: title, widget: string, required: false }
-          - { label: SEO description, name: description, widget: text, required: false }
-          - { label: Open Graph image URL, name: ogImage, widget: string, required: false }
-          - { label: Hide from search engines (noindex), name: noindex, widget: boolean, default: false }
-      - { label: Body, name: body, widget: markdown }
+          ## First section
+
+          Your content…
+
+          ## Second section
+
+          More content…
 
   # Standalone marketing pages (About, Pricing, …). No date, author or section —
   # a page is not an article — but the same markdown body.
@@ -277,7 +108,7 @@ collections:
     label_singular: Page
     folder: src/content/pages
     create: true
-    extension: mdx
+    extension: md
     format: frontmatter
     slug: "{{fields.title | slugify}}"
     fields:
@@ -295,4 +126,4 @@ collections:
           - { label: SEO description, name: description, widget: text, required: false }
           - { label: Open Graph image URL, name: ogImage, widget: string, required: false }
           - { label: Hide from search engines (noindex), name: noindex, widget: boolean, default: false }
-      - { label: Body, name: body, widget: markdown }
+      - { label: Body, name: body, widget: markdown, modes: ['raw'] }
