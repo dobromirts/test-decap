@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
+import { SHIKI_THEME } from './src/lib/shiki-theme.ts';
 
 // Decap CMS is a static SPA served from /admin — no adapter needed.
 export default defineConfig({
@@ -9,9 +10,11 @@ export default defineConfig({
   site: process.env.SITE_URL,
   integrations: [mdx()],
   markdown: {
-    // Light code theme to match the light Infragistics blog look. (@astrojs/mdx
-    // inherits this markdown config by default.)
-    shikiConfig: { theme: 'github-light' },
+    // Light code theme to match the light Infragistics blog look. Shared with
+    // lib/render-markdown.ts (the content-block pipeline) via shiki-theme.ts,
+    // so a code fence looks the same whichever authoring path produced it.
+    // (@astrojs/mdx inherits this markdown config by default.)
+    shikiConfig: { theme: SHIKI_THEME },
   },
   vite: {
     css: {

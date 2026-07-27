@@ -29,6 +29,63 @@ function fail(msg) {
   process.exit(1);
 }
 
+const DEFAULT_IMAGE = 'https://static.infragistics.com/marketing/Website/blogs/infragistics-blog-icon.svg';
+const IMG_RE = /\.(png|jpe?g|gif|svg|webp|avif)$/i;
+
+// Find the first markdown file in the folder tree (top level first, then nested).
+function findMarkdown(dir) {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const md = entries.find((e) => e.isFile() && /\.mdx?$/i.test(e.name));
+  if (md) return path.join(dir, md.name);
+  for (const e of entries) {
+    if (e.isDirectory()) {
+      const found = findMarkdown(path.join(dir, e.name));
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+// Collect every image file in the folder tree, keyed by basename.
+function collectImages(dir, map = new Map()) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) collectImages(full, map);
+    else if (IMG_RE.test(e.name)) map.set(e.name, full);
+  }
+  return map;
+}
+
+// Lowercase keys and turn spaces into underscores, so `Title`, `Meta description`
+// and `meta_description` all normalize to the same key.
+function normKeys(obj) {
+  const out = {};
+  for (const k of Object.keys(obj || {})) out[k.toLowerCase().replace(/\s+/g, '_')] = obj[k];
+  return out;
+}
+
+// Lenient line-based frontmatter parser for blocks that aren't valid YAML
+// (e.g. a `_Excerpt:` whose value contains its own `: `). Splits each line on
+// the FIRST colon; a `[a, b]` value becomes an array.
+function looseFrontmatter(text) {
+  const out = {};
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z0-9 _-]+?)\s*:\s*(.*)$/);
+    if (!m) continue;
+    let v = m[2].trim();
+    if (/^\[.*\]$/.test(v)) v = v.slice(1, -1).split(',').map((s) => s.trim()).filter(Boolean);
+    out[m[1]] = v;
+  }
+  return out;
+}
+
+// A non-usable image reference — a bracketed/UPPER_SNAKE placeholder or a
+// *_URL / *_PENDING token — which becomes the default image.
+function isPlaceholderUrl(u) {
+  u = String(u || '').trim();
+  return !u || /^\[.*\]$/.test(u) || /^[A-Z0-9_]+$/.test(u) || /_(url|pending)\b/i.test(u);
+}
+
 // Split a comma-separated string into a trimmed array.
 const csv = (v) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : []);
 
@@ -94,23 +151,30 @@ function toSoftwareApplicationJsonLd(r) {
 // (title / description / ogImage / keywords / structuredData / noindex). Returns
 // undefined when nothing meaningful was provided, so a bare `seo:` block is
 // never written. `structuredData` is the JSON-LD string built from the release.
-function buildSeo(data, structuredData) {
+// Cap a description at ~160 chars on a word boundary (SEO meta length).
+function seoDesc(s) {
+  s = String(s || '').replace(/\s+/g, ' ').trim();
+  return s.length <= 160 ? s : s.slice(0, 160).replace(/\s+\S*$/, '') + '…';
+}
+
+// Build a COMPLETE seo object — every field populated from the article's own
+// data, falling back to the resolved title/description/hero/tags. So an imported
+// post always carries a full SEO set (title, description, ogImage, keywords)
+// plus structuredData JSON-LD when the article has release metadata.
+// `resolved` = { title, description, ogImage, keywords[] } computed for the post.
+function buildSeo(data, structuredData, resolved) {
+  const kw = csv(data.focus_keywords);
   const seo = {
-    title: data.seo_title || data.meta_title || undefined,
-    description: data.meta_description || data.seo_description || undefined,
-    ogImage: data.og_image || data.ogImage || data.social_image || undefined,
-    keywords: csv(data.focus_keywords),
+    title: data.seo_title || data.meta_title || resolved.title,
+    description: seoDesc(data.meta_description || data.seo_description || resolved.description),
+    ogImage: data.og_image || data.social_image || resolved.ogImage,
+    keywords: kw.length ? kw : resolved.keywords || [],
     structuredData: structuredData || undefined,
     noindex: data.noindex === true || String(data.noindex).toLowerCase() === 'true',
   };
   for (const k of Object.keys(seo)) {
     const v = seo[k];
-    if (v === undefined || (Array.isArray(v) && v.length === 0)) delete seo[k];
-  }
-  // Only the default `noindex: false` left → nothing worth writing.
-  const keys = Object.keys(seo);
-  if (keys.length === 0 || (keys.length === 1 && keys[0] === 'noindex' && seo.noindex === false)) {
-    return undefined;
+    if (v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) delete seo[k];
   }
   return seo;
 }
@@ -120,41 +184,59 @@ if (!src) fail('Usage: node scripts/import-blog.mjs <path-to-article-folder>');
 const srcDir = path.resolve(src);
 if (!fs.existsSync(srcDir) || !fs.statSync(srcDir).isDirectory()) fail(`Not a folder: ${srcDir}`);
 
-// Locate the single markdown file in the folder.
-const mdName = fs.readdirSync(srcDir).find((f) => /\.mdx?$/i.test(f));
-if (!mdName) fail(`No .md/.mdx file in ${srcDir}`);
-const raw = fs.readFileSync(path.join(srcDir, mdName), 'utf8');
+// Locate the markdown file (searches nested folders too).
+const mdPath = findMarkdown(srcDir);
+if (!mdPath) fail(`No .md/.mdx file found under ${srcDir}`);
+const raw = fs.readFileSync(mdPath, 'utf8');
 
-// Split frontmatter / body.
+// Split frontmatter / body. Frontmatter is optional; keys are normalized so
+// `Title` / `Meta description` / `_Excerpt` are read the same as lowercase.
 const fm = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
-if (!fm) fail('File has no frontmatter block');
-const data = yaml.load(fm[1]) || {};
-let body = fm[2];
+let fmData = {};
+if (fm) {
+  try {
+    fmData = yaml.load(fm[1]) || {};
+  } catch (e) {
+    fmData = looseFrontmatter(fm[1]); // not valid YAML — parse leniently
+  }
+}
+const data = normKeys(fmData);
+let body = fm ? fm[2] : raw;
 
 const slug = String(data.slug || path.basename(srcDir)).trim();
 
-// 1) Relocate images: <folder>/assets/* -> public/uploads/<slug>/*
-const assetsDir = path.join(srcDir, 'assets');
-if (fs.existsSync(assetsDir)) {
+// 1) Relocate EVERY image in the folder tree to public/uploads/<slug>/, then
+//    rewrite each markdown image reference:
+//    - real http(s) URLs (e.g. shields.io badges) are kept as-is,
+//    - placeholders ([HERO_ASSET_URL], *_PENDING, …) become the default image,
+//    - a relative/local path is matched to a copied image by basename, or the
+//      default image when the referenced file isn't present.
+const images = collectImages(srcDir);
+if (images.size) {
   const destAssets = path.join(ROOT, 'public', 'uploads', slug);
   fs.mkdirSync(destAssets, { recursive: true });
-  for (const f of fs.readdirSync(assetsDir)) {
-    fs.copyFileSync(path.join(assetsDir, f), path.join(destAssets, f));
-  }
+  for (const [name, full] of images) fs.copyFileSync(full, path.join(destAssets, name));
 }
-// Rewrite ./assets/x and assets/x -> /uploads/<slug>/x
-body = body.replace(/\]\(\s*\.?\/?assets\//g, `](/uploads/${slug}/`);
+body = body.replace(/(!\[[^\]]*\]\()\s*([^)\s]+)([^)]*\))/g, (m, pre, url, post) => {
+  url = url.trim();
+  if (/^https?:\/\//i.test(url)) return pre + url + post; // real URL — keep
+  if (isPlaceholderUrl(url)) return pre + DEFAULT_IMAGE + post;
+  const base = url.split(/[\\/]/).pop();
+  return pre + (images.has(base) ? `/uploads/${slug}/${base}` : DEFAULT_IMAGE) + post;
+});
 
 // 2) Parse the STRUCTURED_RELEASE_METADATA block into JSON-LD BEFORE stripping
 //    comments, then remove all HTML comments (the block must not render).
 const structuredData = toSoftwareApplicationJsonLd(parseReleaseBlock(body));
 body = body.replace(/<!--[\s\S]*?-->/g, '');
 
-// 3) Drop a leading H1 — the layout renders the title as the page H1.
+// 3) Capture, then drop, a leading H1 — the layout renders the title as the
+//    page H1. The captured text is a title fallback when frontmatter has none.
+const leadingH1 = (body.match(/^\s*#\s+(.+?)\s*$/m) || [])[1];
 body = body.replace(/^\s*#\s+.*(\r?\n)+/, '');
 
 // 4) Promote the first image to heroImage, then remove it from the body.
-let heroImage = data.heroImage || null;
+let heroImage = data.heroimage || data.hero_image || null;
 const firstImg = body.match(/!\[[^\]]*\]\(([^)\s]+)[^)]*\)/);
 if (!heroImage && firstImg) {
   heroImage = firstImg[1];
@@ -211,22 +293,36 @@ function splitIntoBlocks(md) {
 const content = splitIntoBlocks(body);
 
 // 7) Normalize frontmatter to the collection schema.
+// Excerpt/description: prefer meta description, then a frontmatter _Excerpt
+// (strip its surrounding italic underscores), then the first prose paragraph.
+const excerpt = data._excerpt ? String(data._excerpt).replace(/^_+|_+$/g, '').trim() : undefined;
+const title = data.title || leadingH1 || slug;
+const description = data.description || data.meta_description || excerpt || firstParagraph(body) || '';
+const tags = Array.isArray(data.tags) ? data.tags : [];
+const resolvedHero = heroImage || DEFAULT_IMAGE;
+
 const out = {
-  title: data.title,
-  description: data.description || data.meta_description || firstParagraph(body),
-  publishDate: data.publishDate || data.date || undefined,
+  title,
+  description,
+  publishDate: data.publishdate || data.date || undefined,
   draft: data.draft ?? (String(data.status || '').toLowerCase() === 'draft'),
   author: data.author || 'Infragistics',
   heroImage: heroImage || undefined,
   section: data.section || 'Uncategorized',
-  tags: Array.isArray(data.tags) ? data.tags : [],
+  tags,
   content: content.length ? content : undefined,
-  seo: buildSeo(data, structuredData),
+  // Every SEO field is populated — title/description/ogImage/keywords fall
+  // back to the post's own resolved values, so the block is never sparse.
+  seo: buildSeo(data, structuredData, { title, description, ogImage: resolvedHero, keywords: tags }),
 };
 // Drop undefined keys for a clean file.
 for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
 
-const frontmatter = yaml.dump(out, { lineWidth: 100, quotingType: '"', forceQuotes: false }).trimEnd();
+// noRefs: prevents js-yaml from emitting &anchor/*alias when two fields share
+// the same array reference (e.g. seo.keywords falling back to `tags`).
+const frontmatter = yaml
+  .dump(out, { lineWidth: 100, quotingType: '"', forceQuotes: false, noRefs: true })
+  .trimEnd();
 // The body is empty — content lives in the `content` blocks, which the layout
 // renders when present. Keeps the .mdx body free of raw markdown and comments.
 const finalDoc = `---\n${frontmatter}\n---\n`;

@@ -34,6 +34,8 @@ interface Props {
   ogImageAlt?: string;
   canonicalUrl?: string | null;
   noindex?: boolean;
+  /** Focus keywords → <meta name="keywords">. Falls back to article.tags. */
+  keywords?: readonly string[];
   /** Set on blog posts; omitted on index pages so they emit no article tags. */
   article?: {
     author?: string;
@@ -57,6 +59,7 @@ const {
   ogImageAlt,
   canonicalUrl,
   noindex = false,
+  keywords,
   article,
   release,
   structuredData,
@@ -67,6 +70,9 @@ const base = Astro.site ?? Astro.url;
 const canonical = canonicalUrl || new URL(Astro.url.pathname, base).href;
 const ogImageUrl = ogImage ? new URL(ogImage, base).href : undefined;
 const ogImageSize = await getPublicImageSize(ogImage);
+
+// Focus keywords for <meta name="keywords">; fall back to the article tags.
+const metaKeywords = (keywords?.length ? keywords : (article?.tags ?? [])).join(', ');
 
 const published = isoDateTime(article?.publishDate);
 const modified = isoDateTime(article?.updatedDate) ?? published;
@@ -106,6 +112,7 @@ const jsonLd = article
     />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
+    {metaKeywords && <meta name="keywords" content={metaKeywords} />}
     <link rel="canonical" href={canonical} />
     <meta
       name="robots"
@@ -206,4 +213,28 @@ const jsonLd = article
     IgcTreeComponent,
     IgcTreeItemComponent,
   );
+</script>
+
+<script>
+  // "Copy" button on every Shiki code block. No framework component to hang
+  // this off — the highlighted markup is static HTML from either the MDX body
+  // or a content block's markdown — so it's injected directly on load.
+  document.querySelectorAll<HTMLPreElement>('.prose pre').forEach((pre) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'igd-copy-btn';
+    button.textContent = 'Copy';
+    button.addEventListener('click', () => {
+      const code = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
+      navigator.clipboard.writeText(code).then(() => {
+        button.textContent = 'Copied!';
+        button.classList.add('is-copied');
+        setTimeout(() => {
+          button.textContent = 'Copy';
+          button.classList.remove('is-copied');
+        }, 1500);
+      });
+    });
+    pre.appendChild(button);
+  });
 </script>

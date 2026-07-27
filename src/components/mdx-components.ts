@@ -2,6 +2,7 @@
 // NOTE: igc-rating is NOT wrapped here — it is registered globally in
 // BaseLayout.astro and authored as a raw <igc-rating> tag in the MDX body.
 import ProductCard from './ProductCard.astro';
+import Table from './Table.astro';
 
 // Layout primitives. Unlike the Keystatic POC these have no registered editor
 // component: Decap's markdown widget passes raw MDX straight through, so an
@@ -30,4 +31,6 @@ export const components = {
   Columns,
   Grid,
   GridCell,
+  // Wraps every markdown table for horizontal scroll — see Table.astro.
+  table: Table,
 };

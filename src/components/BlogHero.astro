@@ -7,6 +7,7 @@
  * content — authors fill the fields in the CMS sidebar and never lay it out.
  */
 import { getPublicImageSize } from '../lib/image-size';
+import { slugify } from '../lib/blog';
 
 interface Props {
   title: string;
@@ -48,7 +49,12 @@ const avatarSize = await getPublicImageSize(authorAvatar);
   <div class="igd-hero__inner">
     <nav class="igd-hero__crumbs" aria-label="Breadcrumb">
       <a href="/blog">Blog</a>
-      {section && <><span class="igd-hero__sep">/</span><span>{section}</span></>}
+      {section && (
+        <>
+          <span class="igd-hero__sep">/</span>
+          <a href={`/blog/category/${slugify(section)}/`}>{section}</a>
+        </>
+      )}
       <span class="igd-hero__sep">/</span>
       <span class="igd-hero__current">{title}</span>
     </nav>

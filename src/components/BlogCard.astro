@@ -1,0 +1,51 @@
+---
+/**
+ * A single post card in the 3-up grid — mirrors `.item-article.card` on
+ * infragistics.com/blogs: feature image, title, byline, clamped excerpt, and a
+ * "Continue Reading" link pinned to the card's bottom edge.
+ */
+import type { CollectionEntry } from 'astro:content';
+import { resolvePostImage, DEFAULT_HERO_IMAGE, authorAvatar } from '../lib/blog';
+
+interface Props {
+  post: CollectionEntry<'blog'>;
+}
+
+const { post } = Astro.props;
+const image = resolvePostImage(post);
+const avatar = authorAvatar(post.data.author);
+// The fallback is a small logo, not a photo — `cover` would zoom/crop it into
+// mush, so it gets a `contain`-on-a-tint treatment instead.
+const isFallback = image === DEFAULT_HERO_IMAGE;
+const dateFormat = { month: 'short', day: 'numeric', year: 'numeric' } as const;
+---
+
+<article class="igd-blog-card">
+  <a class="igd-blog-card__media-link" href={`/blog/${post.id}/`} tabindex="-1" aria-hidden="true">
+    <img
+      class:list={['igd-blog-card__media', isFallback && 'igd-blog-card__media--fallback']}
+      src={image}
+      alt=""
+      loading="lazy"
+      decoding="async"
+    />
+  </a>
+  <div class="igd-blog-card__body">
+    <h3 class="igd-blog-card__title">
+      <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+    </h3>
+    <div class="igd-blog-card__byline">
+      <img class="igd-blog-card__avatar" src={avatar} alt="" width="24" height="24" loading="lazy" decoding="async" />
+      {post.data.author && <span>{post.data.author}</span>}
+      {post.data.publishDate && (
+        <time datetime={post.data.publishDate.toISOString().slice(0, 10)}>
+          {post.data.publishDate.toLocaleDateString('en-US', dateFormat)}
+        </time>
+      )}
+    </div>
+    {post.data.description && <p class="igd-blog-card__excerpt">{post.data.description}</p>}
+    <div class="igd-blog-card__footer">
+      <a class="igd-blog-card__link" href={`/blog/${post.id}/`}>Continue Reading</a>
+    </div>
+  </div>
+</article>

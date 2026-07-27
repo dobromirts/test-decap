@@ -1,0 +1,54 @@
+---
+/**
+ * Shared body for every blog listing page (main index, category archive, tag
+ * archive): a featured card + sidebar sharing the first row, then a plain
+ * 3-up card grid, then pagination — mirrors the flex-wrap trick the real
+ * theme uses (`col-lg-8` + `col-lg-4` fill row 1 exactly, then `col-lg-4`
+ * cards wrap 3-up below) via `flex-basis` + `order` instead of Bootstrap.
+ */
+import type { Page } from 'astro';
+import type { CollectionEntry } from 'astro:content';
+import BlogFeatured from './BlogFeatured.astro';
+import BlogCard from './BlogCard.astro';
+import BlogSidebar from './BlogSidebar.astro';
+import BlogPagination from './BlogPagination.astro';
+import type { Facet } from '../lib/blog';
+
+interface Props {
+  page: Page<CollectionEntry<'blog'>>;
+  basePath: string;
+  sections: Facet[];
+  activeSlug?: string;
+  /** Only the main index sets this, for its sidebar's "All Posts" link. */
+  allActive?: boolean;
+  /** Only the main index promotes its first post to the featured slot. */
+  showFeatured?: boolean;
+}
+
+const { page, basePath, sections, activeSlug, allActive = false, showFeatured = false } = Astro.props;
+const featured = showFeatured && page.currentPage === 1 ? page.data[0] : null;
+const gridPosts = featured ? page.data.slice(1) : page.data;
+---
+
+<div class="igd-blog-flow">
+  {
+    featured && (
+      <div class="igd-blog-flow__item igd-blog-flow__item--featured">
+        <BlogFeatured post={featured} />
+      </div>
+    )
+  }
+  <div class="igd-blog-flow__item igd-blog-flow__item--sidebar">
+    <BlogSidebar sections={sections} activeSlug={activeSlug} allActive={allActive} />
+  </div>
+  {
+    gridPosts.map((post) => (
+      <div class="igd-blog-flow__item igd-blog-flow__item--card">
+        <BlogCard post={post} />
+      </div>
+    ))
+  }
+  {gridPosts.length === 0 && !featured && <p class="igd-blog-empty">No posts yet.</p>}
+</div>
+
+<BlogPagination page={page} basePath={basePath} />

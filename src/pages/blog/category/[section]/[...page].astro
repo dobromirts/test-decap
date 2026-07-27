@@ -1,0 +1,36 @@
+---
+/**
+ * Category archive — same featured-free listing as the main index, filtered
+ * to one section. Mirrors infragistics.com/blogs/category/<slug>.
+ */
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import BlogArchive from '../../../../components/BlogArchive.astro';
+import { sortedPosts, sectionOf, sectionFacets, slugify } from '../../../../lib/blog';
+
+export async function getStaticPaths({ paginate }: { paginate: Function }) {
+  const PAGE_SIZE = 9;
+  const allPosts = sortedPosts(await getCollection('blog', (p) => !p.data.draft));
+  const sections = sectionFacets(allPosts);
+
+  return sections.flatMap((facet) => {
+    const postsInSection = allPosts.filter((p) => slugify(sectionOf(p)) === facet.slug);
+    return paginate(postsInSection, {
+      params: { section: facet.slug },
+      pageSize: PAGE_SIZE,
+      props: { label: facet.label, slug: facet.slug },
+    });
+  });
+}
+
+const { page, label, slug } = Astro.props;
+const allPosts = sortedPosts(await getCollection('blog', (p) => !p.data.draft));
+const sections = sectionFacets(allPosts);
+---
+
+<BaseLayout title={`Blog — ${label}`} fullWidth>
+  <div class="igd-blog-container">
+    <h1 class="sr-only">Blog — {label}</h1>
+    <BlogArchive page={page} basePath={`/blog/category/${slug}`} sections={sections} activeSlug={slug} />
+  </div>
+</BaseLayout>

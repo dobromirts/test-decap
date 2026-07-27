@@ -2,15 +2,16 @@
 /**
  * Sticky "Table of Contents" built from the post's own headings.
  *
- * Astro's `render()` hands back the heading list and stamps a matching `id` on
- * each heading in the HTML, so the anchors resolve without a rehype plugin.
+ * For an MDX-body post, Astro's `render()` hands back the heading list and
+ * stamps a matching `id` on each heading, so the anchors resolve with no
+ * extra work. A block-based post has no body for `render()` to read, so its
+ * headings come from `extractContentHeadings()` instead (see
+ * lib/content-headings.ts for why) — same shape, so this component doesn't
+ * need to know which source produced them.
+ *
  * Only h2/h3 are listed — h1 is the title in the hero, h4+ is too granular.
  */
-export interface TocHeading {
-  depth: number;
-  slug: string;
-  text: string;
-}
+import type { TocHeading } from '../lib/content-headings';
 
 interface Props {
   headings: TocHeading[];

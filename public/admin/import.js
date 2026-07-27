@@ -12,18 +12,53 @@
  * Keep the transforms in sync with scripts/import-blog.mjs (two runtimes, one
  * behaviour — same pattern as preview-templates.js mirroring the site).
  *
- * Local workflow only: it talks to the decap-server proxy (localhost:8081),
- * which is what `local_backend: true` uses. On the deployed site the button
- * reports that importing is a local action (a GitHub-API path is a follow-up).
+ * Two backends: in local dev it writes via the decap-server proxy
+ * (localhost:8081, `local_backend: true`); on the deployed site (no proxy) it
+ * commits the .md + images in one commit via the GitHub Git Data API using the
+ * signed-in CMS session's token. The post lands as a draft either way.
  */
 (function () {
   var PROXY = 'http://localhost:8081/api/v1';
   var BRANCH = 'main';
+  // Must match `backend.repo` in config.yml — used for the deployed (GitHub)
+  // import path when the local proxy isn't running (e.g. on Netlify).
+  var REPO = 'dobromirts/test-decap';
+  var GITHUB_API = 'https://api.github.com';
 
   // ---- transforms (mirror scripts/import-blog.mjs) -----------------------
+  var DEFAULT_IMAGE = 'https://static.infragistics.com/marketing/Website/blogs/infragistics-blog-icon.svg';
+  var IMG_RE = /\.(png|jpe?g|gif|svg|webp|avif)$/i;
+
   var csv = function (v) {
     return typeof v === 'string' ? v.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
   };
+
+  // Lowercase keys + spaces→underscores so `Title`/`Meta description` normalize.
+  function normKeys(obj) {
+    var out = {};
+    for (var k in obj || {}) out[k.toLowerCase().replace(/\s+/g, '_')] = obj[k];
+    return out;
+  }
+
+  // Lenient frontmatter parser for blocks that aren't valid YAML (e.g. a
+  // `_Excerpt:` whose value contains its own `: `). Splits on the first colon.
+  function looseFrontmatter(text) {
+    var out = {};
+    text.split(/\r?\n/).forEach(function (line) {
+      var m = line.match(/^\s*([A-Za-z0-9 _-]+?)\s*:\s*(.*)$/);
+      if (!m) return;
+      var v = m[2].trim();
+      if (/^\[.*\]$/.test(v)) v = v.slice(1, -1).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      out[m[1]] = v;
+    });
+    return out;
+  }
+
+  // A non-usable image reference (placeholder / *_URL / *_PENDING) → default image.
+  function isPlaceholderUrl(u) {
+    u = String(u || '').trim();
+    return !u || /^\[.*\]$/.test(u) || /^[A-Z0-9_]+$/.test(u) || /_(url|pending)\b/i.test(u);
+  }
 
   // Parse a STRUCTURED_RELEASE_METADATA comment block into a flat map, or null.
   function parseReleaseBlock(text) {
@@ -80,23 +115,30 @@
     return JSON.stringify(node, null, 2);
   }
 
-  // Map the incoming article's SEO fields into the `seo` object. Returns null
-  // when nothing meaningful was provided (never write a bare `seo:` block).
-  function buildSeo(data, structuredData) {
+  // Cap a description at ~160 chars on a word boundary (SEO meta length).
+  function seoDesc(s) {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    return s.length <= 160 ? s : s.slice(0, 160).replace(/\s+\S*$/, '') + '…';
+  }
+
+  // Build a COMPLETE seo object — every field populated from the article's own
+  // data, falling back to the post's resolved title/description/hero/tags, so
+  // an imported post always carries a full SEO set.
+  // `resolved` = { title, description, ogImage, keywords[] }.
+  function buildSeo(data, structuredData, resolved) {
+    var kw = csv(data.focus_keywords);
     var seo = {
-      title: data.seo_title || data.meta_title || undefined,
-      description: data.meta_description || data.seo_description || undefined,
-      ogImage: data.og_image || data.ogImage || data.social_image || undefined,
-      keywords: csv(data.focus_keywords),
+      title: data.seo_title || data.meta_title || resolved.title,
+      description: seoDesc(data.meta_description || data.seo_description || resolved.description),
+      ogImage: data.og_image || data.social_image || resolved.ogImage,
+      keywords: kw.length ? kw : (resolved.keywords || []).slice(),
       structuredData: structuredData || undefined,
       noindex: data.noindex === true || String(data.noindex).toLowerCase() === 'true',
     };
     Object.keys(seo).forEach(function (k) {
       var v = seo[k];
-      if (v === undefined || (Array.isArray(v) && v.length === 0)) delete seo[k];
+      if (v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) delete seo[k];
     });
-    var keys = Object.keys(seo);
-    if (keys.length === 0 || (keys.length === 1 && keys[0] === 'noindex' && seo.noindex === false)) return null;
     return seo;
   }
 
@@ -142,42 +184,71 @@
     return blocks;
   }
 
-  function normalize(raw, topDir) {
+  // `imageNames` is the set of image basenames found in the picked folder.
+  function normalize(raw, topDir, imageNames) {
+    var have = {};
+    (imageNames || []).forEach(function (n) { have[n] = true; });
     var fm = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
-    if (!fm) throw new Error('File has no frontmatter block');
-    var data = window.jsyaml.load(fm[1]) || {};
-    var body = fm[2];
+    var fmData = {};
+    if (fm) {
+      try { fmData = window.jsyaml.load(fm[1]) || {}; }
+      catch (e) { fmData = looseFrontmatter(fm[1]); }
+    }
+    var data = normKeys(fmData);
+    var body = fm ? fm[2] : raw;
     var slug = String(data.slug || topDir).trim();
 
-    body = body.replace(/\]\(\s*\.?\/?assets\//g, '](/uploads/' + slug + '/');
+    // Rewrite image refs: real URLs kept, placeholders → default, a local path
+    // matched to a picked image by basename (or default if missing).
+    body = body.replace(/(!\[[^\]]*\]\()\s*([^)\s]+)([^)]*\))/g, function (m, pre, url, post) {
+      url = url.trim();
+      if (/^https?:\/\//i.test(url)) return pre + url + post;
+      if (isPlaceholderUrl(url)) return pre + DEFAULT_IMAGE + post;
+      var base = url.split(/[\\/]/).pop();
+      return pre + (have[base] ? '/uploads/' + slug + '/' + base : DEFAULT_IMAGE) + post;
+    });
+
     var structuredData = toSoftwareApplicationJsonLd(parseReleaseBlock(body));
     body = body.replace(/<!--[\s\S]*?-->/g, '');
+    var leadingH1 = (body.match(/^\s*#\s+(.+?)\s*$/m) || [])[1];
     body = body.replace(/^\s*#\s+.*(\r?\n)+/, '');
 
-    var heroImage = data.heroImage || null;
+    var heroImage = data.heroimage || data.hero_image || null;
     var firstImg = body.match(/!\[[^\]]*\]\(([^)\s]+)[^)]*\)/);
     if (!heroImage && firstImg) {
       heroImage = firstImg[1];
       body = body.replace(firstImg[0], '').replace(/^\s+/, '');
     }
 
+    var excerpt = data._excerpt ? String(data._excerpt).replace(/^_+|_+$/g, '').trim() : undefined;
+    var title = data.title || leadingH1 || slug;
+    var description = data.description || data.meta_description || excerpt || firstParagraph(body) || '';
+    var tags = Array.isArray(data.tags) ? data.tags : [];
+    var resolvedHero = heroImage || DEFAULT_IMAGE;
+
     var out = {
-      title: data.title,
-      description: data.description || data.meta_description || firstParagraph(body),
-      publishDate: data.publishDate || data.date || undefined,
+      title: title,
+      description: description,
+      publishDate: data.publishdate || data.date || undefined,
       draft: data.draft != null ? data.draft : String(data.status || '').toLowerCase() === 'draft',
       author: data.author || 'Infragistics',
       heroImage: heroImage || undefined,
       section: data.section || 'Uncategorized',
-      tags: Array.isArray(data.tags) ? data.tags : [],
+      tags: tags,
       content: undefined,
-      seo: buildSeo(data, structuredData) || undefined,
+      // Every SEO field populated — falls back to the post's own resolved
+      // values, so the block is never sparse.
+      seo: buildSeo(data, structuredData, { title: title, description: description, ogImage: resolvedHero, keywords: tags }),
     };
     var content = splitIntoBlocks(body);
     if (content.length) out.content = content;
     Object.keys(out).forEach(function (k) { if (out[k] === undefined) delete out[k]; });
 
-    var fmStr = window.jsyaml.dump(out, { lineWidth: 100, quotingType: '"', forceQuotes: false }).replace(/\s+$/, '');
+    // noRefs: prevents js-yaml emitting &anchor/*alias when two fields (e.g.
+    // seo.keywords falling back to tags) share the same array reference.
+    var fmStr = window.jsyaml
+      .dump(out, { lineWidth: 100, quotingType: '"', forceQuotes: false, noRefs: true })
+      .replace(/\s+$/, '');
     // Body is empty — content lives in the `content` blocks.
     var mdRaw = '---\n' + fmStr + '\n---\n';
     return { slug: slug, title: out.title, raw: mdRaw };
@@ -199,7 +270,54 @@
     });
   }
 
-  function persist(slug, raw, assets, title) {
+  // ---- persistence: local proxy (dev) OR GitHub API (deployed) -----------
+
+  // Is the local decap-server proxy running? (true only in local dev.)
+  function proxyReachable() {
+    return fetch(PROXY, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"action":"info","params":{}}',
+    })
+      .then(function (r) { return r.ok; })
+      .catch(function () { return false; });
+  }
+
+  // Decap stores the logged-in GitHub token in localStorage; read it for the
+  // deployed import path. (Key differs across Decap/Netlify CMS versions.)
+  function githubToken() {
+    var keys = ['decap-cms-user', 'netlify-cms-user'];
+    for (var i = 0; i < keys.length; i++) {
+      try {
+        var v = window.localStorage.getItem(keys[i]);
+        if (v) {
+          var u = JSON.parse(v);
+          if (u && u.token) return u.token;
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  // Thin GitHub REST helper.
+  function gh(path, opts) {
+    opts = opts || {};
+    var headers = {
+      Authorization: 'token ' + githubToken(),
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+    };
+    for (var k in opts.headers || {}) headers[k] = opts.headers[k];
+    return fetch(GITHUB_API + path, { method: opts.method || 'GET', headers: headers, body: opts.body }).then(
+      function (r) {
+        if (!r.ok) return r.text().then(function (t) { throw new Error('GitHub ' + r.status + ': ' + t); });
+        return r.json();
+      },
+    );
+  }
+
+  // Local dev: write the entry + assets in one persistEntry call to the proxy.
+  function persistViaProxy(slug, raw, assets, title) {
     return fetch(PROXY, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -223,29 +341,110 @@
     });
   }
 
+  // Deployed (e.g. Netlify): commit the .md + all images in ONE commit to
+  // `branch` via the GitHub Git Data API (blobs → tree → commit → update ref),
+  // using the token from the signed-in CMS session. The post lands as a draft
+  // (draft:true), so it's added but not published until an editor publishes it.
+  function persistViaGitHub(slug, raw, assets, title) {
+    var ref = 'heads/' + BRANCH;
+    // Import lands on its own branch — no commit to main, no PR.
+    var branch = 'cms/blog/' + slug;
+    var baseCommit, baseTree;
+    var files = [{ path: 'src/content/blog/' + slug + '.mdx', content: raw, encoding: 'utf-8' }].concat(
+      assets.map(function (a) { return { path: a.path, content: a.content, encoding: 'base64' }; }),
+    );
+    return gh('/repos/' + REPO + '/git/ref/' + ref)
+      .then(function (r) {
+        baseCommit = r.object.sha;
+        return gh('/repos/' + REPO + '/git/commits/' + baseCommit);
+      })
+      .then(function (c) {
+        baseTree = c.tree.sha;
+        return Promise.all(
+          files.map(function (f) {
+            return gh('/repos/' + REPO + '/git/blobs', {
+              method: 'POST',
+              body: JSON.stringify({ content: f.content, encoding: f.encoding }),
+            }).then(function (b) {
+              return { path: f.path, mode: '100644', type: 'blob', sha: b.sha };
+            });
+          }),
+        );
+      })
+      .then(function (tree) {
+        return gh('/repos/' + REPO + '/git/trees', {
+          method: 'POST',
+          body: JSON.stringify({ base_tree: baseTree, tree: tree }),
+        });
+      })
+      .then(function (t) {
+        return gh('/repos/' + REPO + '/git/commits', {
+          method: 'POST',
+          body: JSON.stringify({ message: 'Import ' + title, tree: t.sha, parents: [baseCommit] }),
+        });
+      })
+      .then(function (commit) {
+        // Create the per-post branch at this commit (parent = main HEAD, so the
+        // branch is main + the import). If it already exists, move it there.
+        return gh('/repos/' + REPO + '/git/refs', {
+          method: 'POST',
+          body: JSON.stringify({ ref: 'refs/heads/' + branch, sha: commit.sha }),
+        }).catch(function () {
+          return gh('/repos/' + REPO + '/git/refs/heads/' + branch, {
+            method: 'PATCH',
+            body: JSON.stringify({ sha: commit.sha, force: true }),
+          });
+        });
+      })
+      .then(function () {
+        return { branch: branch };
+      });
+  }
+
+  // Pick the backend: local proxy if running, else the GitHub API.
+  function persist(slug, raw, assets, title) {
+    return proxyReachable().then(function (ok) {
+      if (ok) return persistViaProxy(slug, raw, assets, title);
+      if (githubToken()) return persistViaGitHub(slug, raw, assets, title);
+      throw new Error('No local proxy and not signed in to GitHub — cannot import.');
+    });
+  }
+
   async function handleFiles(fileList) {
     var files = Array.prototype.slice.call(fileList);
     var mdFile = files.find(function (f) { return /\.mdx?$/i.test(f.name); });
     if (!mdFile) { alert('No .md/.mdx file in the selected folder.'); return; }
     var topDir = (mdFile.webkitRelativePath || mdFile.name).split('/')[0];
 
+    // Every image anywhere in the picked folder (not just assets/).
+    var imageFiles = files.filter(function (f) { return IMG_RE.test(f.name); });
+    var imageNames = imageFiles.map(function (f) { return f.name; });
+
     setStatus('Parsing…');
     var raw = await readText(mdFile);
-    var norm = normalize(raw, topDir);
+    var norm = normalize(raw, topDir, imageNames);
 
-    var assetFiles = files.filter(function (f) { return /(^|\/)assets\//i.test(f.webkitRelativePath || ''); });
     var assets = [];
-    for (var i = 0; i < assetFiles.length; i++) {
-      setStatus('Reading images (' + (i + 1) + '/' + assetFiles.length + ')…');
-      var name = (assetFiles[i].webkitRelativePath || assetFiles[i].name).split('/').pop();
-      assets.push({ path: 'public/uploads/' + norm.slug + '/' + name, content: await readBase64(assetFiles[i]), encoding: 'base64' });
+    for (var i = 0; i < imageFiles.length; i++) {
+      setStatus('Reading images (' + (i + 1) + '/' + imageFiles.length + ')…');
+      var name = imageFiles[i].name;
+      assets.push({ path: 'public/uploads/' + norm.slug + '/' + name, content: await readBase64(imageFiles[i]), encoding: 'base64' });
     }
 
     setStatus('Writing entry…');
-    await persist(norm.slug, norm.raw, assets, norm.title);
+    var result = await persist(norm.slug, norm.raw, assets, norm.title);
     setStatus('');
-    alert('Imported "' + norm.title + '" as a draft (' + assets.length + ' images). Reloading…');
-    location.reload();
+    if (result && result.branch) {
+      // Deployed path: the import went to its own branch (not main, no PR).
+      alert(
+        'Imported "' + norm.title + '" to branch "' + result.branch + '" (' + assets.length +
+          ' images). It is NOT on main — open/merge that branch when you want to publish.',
+      );
+    } else {
+      // Local proxy path: written to disk; reload so it appears in the list.
+      alert('Imported "' + norm.title + '" as a draft (' + assets.length + ' images). Reloading…');
+      location.reload();
+    }
   }
 
   // ---- UI ----------------------------------------------------------------
@@ -279,12 +478,15 @@
       'position:fixed;right:20px;bottom:20px;z-index:99999;padding:10px 16px;border:0;border-radius:8px;' +
       'background:#2a7de1;color:#fff;font:600 14px/1 sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25)';
     btn.addEventListener('click', function () {
-      // Not reachable on the deployed site (no local proxy).
-      fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"action":"info","params":{}}' })
-        .then(function (r) { if (!r.ok) throw 0; input.click(); })
-        .catch(function () {
-          alert('Import needs the local decap-server proxy (npm run cms:proxy). It is a local/dev action.');
-        });
+      // Local dev uses the proxy; on the deployed site it commits via the
+      // GitHub API using the signed-in session. Allow either.
+      proxyReachable().then(function (ok) {
+        if (ok || githubToken()) {
+          input.click();
+        } else {
+          alert('Import needs the local proxy (npm run cms:proxy) or being signed in to GitHub in the CMS.');
+        }
+      });
     });
 
     statusEl = document.createElement('div');

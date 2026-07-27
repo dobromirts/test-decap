@@ -20,6 +20,25 @@
          compiled site CSS (npm run build:preview-css). Must come after Decap. -->
     <script src="/admin/preview-templates.js"></script>
 
+    <!-- Real Shiki in the preview pane, same theme as astro.config.mjs /
+         src/lib/shiki-theme.ts. Async CDN load, so code fences render plain
+         via `marked` until this resolves, then upgrade in place (see the
+         highlightCodeBlocks() poll below) — same fixed lang set as the site,
+         no per-fence async loading needed. -->
+    <script type="module">
+      import { createHighlighter } from 'https://esm.sh/shiki@1.24.0';
+      createHighlighter({
+        themes: ['github-light'],
+        langs: ['shell', 'bash', 'ts', 'tsx', 'js', 'jsx', 'json', 'html', 'css', 'yaml', 'md'],
+      })
+        .then((hl) => {
+          window.__shikiHighlighter = hl;
+        })
+        .catch((e) => {
+          console.error('[shiki] failed to load — preview code blocks stay plain:', e);
+        });
+    </script>
+
     <script>
       // Decap may still render the preview inside a same-origin <iframe>, which
       // has its OWN customElements registry. So we also inject the local bundle
@@ -49,6 +68,90 @@
         subtree: true,
       });
       setInterval(injectIntoPreviewFrames, 500);
+
+      // Every same-origin document currently in play: the main window plus
+      // any preview iframe. A MutationObserver on the outer document can't
+      // see mutations that happen INSIDE an iframe's own document (Decap
+      // re-renders the preview by rewriting that inner document on every
+      // keystroke), so — same as injectIntoPreviewFrames/hydrateIgcMarkers
+      // above — this is driven by the interval poll below, not just the
+      // observer.
+      function previewDocuments() {
+        const docs = [document];
+        document.querySelectorAll('iframe').forEach((frame) => {
+          try {
+            if (frame.contentDocument) docs.push(frame.contentDocument);
+          } catch (e) {
+            // cross-origin — skip
+          }
+        });
+        return docs;
+      }
+
+      // Upgrades marked's plain fenced-code output (`<pre><code
+      // class="language-x">`) to real Shiki HTML once the async highlighter
+      // above has loaded. `code.textContent` — not innerHTML — so the
+      // HTML-escaped entities marked emits (&lt;, &amp;, …) come back as the
+      // real source characters Shiki expects.
+      function highlightCodeBlocks() {
+        if (!window.__shikiHighlighter) return;
+        previewDocuments().forEach((doc) => {
+          doc.querySelectorAll('pre > code:not([data-shiki-done])').forEach((code) => {
+            code.setAttribute('data-shiki-done', '1');
+            const pre = code.parentElement;
+            const langMatch = /language-([\w-]+)/.exec(code.className || '');
+            const lang = langMatch ? langMatch[1] : 'text';
+            try {
+              const html = window.__shikiHighlighter.codeToHtml(code.textContent || '', {
+                lang,
+                theme: 'github-light',
+              });
+              const wrap = doc.createElement('div');
+              wrap.innerHTML = html;
+              pre.replaceWith(wrap.firstElementChild);
+            } catch (e) {
+              // Language not in the preloaded set — leave this one block
+              // plain rather than aborting the rest of the pass.
+            }
+          });
+        });
+      }
+
+      // "Copy" button on every code block — mirrors the script in
+      // BaseLayout.astro for the real page.
+      function addCopyButtons() {
+        previewDocuments().forEach((doc) => {
+          doc.querySelectorAll('.prose pre').forEach((pre) => {
+            if (pre.querySelector('.igd-copy-btn')) return;
+            const button = doc.createElement('button');
+            button.type = 'button';
+            button.className = 'igd-copy-btn';
+            button.textContent = 'Copy';
+            button.addEventListener('click', () => {
+              const codeEl = pre.querySelector('code');
+              const code = codeEl ? codeEl.textContent : pre.textContent;
+              navigator.clipboard.writeText(code || '').then(() => {
+                button.textContent = 'Copied!';
+                button.classList.add('is-copied');
+                setTimeout(() => {
+                  button.textContent = 'Copy';
+                  button.classList.remove('is-copied');
+                }, 1500);
+              });
+            });
+            pre.appendChild(button);
+          });
+        });
+      }
+
+      new MutationObserver(() => {
+        highlightCodeBlocks();
+        addCopyButtons();
+      }).observe(document.body, { childList: true, subtree: true });
+      setInterval(() => {
+        highlightCodeBlocks();
+        addCopyButtons();
+      }, 500);
     </script>
 
     <script>

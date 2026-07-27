@@ -1,0 +1,42 @@
+---
+/**
+ * Right-hand sidebar on the blog index and category/tag archives — mirrors
+ * the `.sidebar-right .sidebar-card` categories widget on
+ * infragistics.com/blogs (a bordered white box, divided list, no counts).
+ *
+ * Stretched to fill its row (see `.igd-blog-flow` in global.css) so it always
+ * matches the featured card's height exactly.
+ */
+import type { Facet } from '../lib/blog';
+
+interface Props {
+  sections: Facet[];
+  /** Highlights one category link. Neither this nor `allActive` set means a
+   * tag archive is showing, which matches none of the category links. */
+  activeSlug?: string;
+  /** Set only by the main index — its "All Posts" link. */
+  allActive?: boolean;
+}
+
+const { sections, activeSlug, allActive = false } = Astro.props;
+---
+
+<aside class="igd-blog-sidebar" role="complementary">
+  <div class="igd-sidebar-card">
+    <p class="igd-sidebar-card__title">Categories</p>
+    <ul>
+      <li>
+        <a href="/blog/" aria-current={allActive ? 'page' : undefined}>All Posts</a>
+      </li>
+      {
+        sections.map((s) => (
+          <li>
+            <a href={`/blog/category/${s.slug}/`} aria-current={activeSlug === s.slug ? 'page' : undefined}>
+              {s.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</aside>

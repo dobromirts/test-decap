@@ -6,6 +6,8 @@
   --muted: #5b6472;
   --border: #e3e7ee;
   --accent: #0b6fc2;
+  /* Dark navy of the real blog-header band (infragistics.com/blogs). */
+  --hero-bg: #0a2045;
   color-scheme: light;
   /* Titillium Web — the Infragistics brand typeface, loaded in BaseLayout.astro.
      Also points the Ignite UI web components at it. Swap here + the <link> to
@@ -13,6 +15,22 @@
   --ig-font-family: 'Titillium Web', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
+
+/* Standard visually-hidden utility (same recipe Bootstrap ships, which is
+   what the real site's own `.sr-only` resolves to) — this project loads no
+   Bootstrap, so without this rule `class="sr-only"` did nothing at all. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 body {
   margin: 0;
   font-family: 'Titillium Web', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -99,111 +117,236 @@ a { color: var(--accent); }
 .igd-figure--right figcaption { text-align: right; }
 
 
-/* Blog index — filter bar + card grid. Cards are hidden with the `hidden`
-   attribute rather than a class, so the browser's own semantics apply and a
-   filtered-out card is removed from the accessibility tree too. */
-.igd-index-filters { display: flex; flex-direction: column; gap: 0.75rem; margin: 1.5rem 0; }
-.igd-index-facet { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.igd-index-facet--tags { padding-top: 0.75rem; border-top: 1px solid var(--border); }
+/* Blog index / category / tag archives — the real site's `.container` (used
+   with `.results-page`) is Bootstrap's, which steps well past this site's
+   normal 60rem `<main>` cap: 720/960/1140/1250px. `fullWidth` on BaseLayout
+   drops the sitewide cap for these pages so this container can take over. */
+.igd-blog-container {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+@media (min-width: 48em) { .igd-blog-container { max-width: 45rem; } }  /* 720px */
+@media (min-width: 62em) { .igd-blog-container { max-width: 60rem; } }  /* 960px */
+@media (min-width: 75em) { .igd-blog-container { max-width: 71.25rem; } }  /* 1140px */
+@media (min-width: 81.25em) { .igd-blog-container { max-width: 78.125rem; } }  /* 1250px */
 
-.igd-pill,
-.igd-chip {
-  font: inherit;
-  cursor: pointer;
-  border: 1px solid var(--border);
-  background: var(--panel);
-  color: var(--text);
-  border-radius: 2rem;
-  padding: 0.35rem 0.85rem;
+/* Blog index / category / tag archives — mirrors the WP archive layout on
+   infragistics.com/blogs: a featured card + sidebar fill row 1 exactly
+   (8/12 + 4/12), then plain cards wrap 3-up below. Reproduced with
+   flex-basis + order instead of a 12-column grid so it needs no JS. */
+.igd-blog-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin: 1.5rem 0;
+}
+/* `display: flex` on the featured/sidebar wrappers + `flex: 1` on their single
+   child (below) makes the sidebar and the featured card stretch to match
+   whichever of the two is taller — always equal height, no hardcoded number. */
+.igd-blog-flow__item--featured { display: flex; flex: 0 0 calc(66.666% - 1rem); order: 1; }
+.igd-blog-flow__item--sidebar { display: flex; flex: 0 0 calc(33.333% - 1rem); order: 2; }
+.igd-blog-flow__item--card { flex: 0 0 calc(33.333% - 1rem); order: 3; }
+.igd-blog-empty { color: var(--muted); order: 3; }
+
+@media (max-width: 62rem) {
+  .igd-blog-flow__item--featured,
+  .igd-blog-flow__item--sidebar,
+  .igd-blog-flow__item--card { flex-basis: 100%; }
+  .igd-blog-flow__item--sidebar { order: 999; }
+}
+
+/* Featured lead card — background photo with an overlaid white text panel. */
+.igd-featured {
+  flex: 1;
+  position: relative;
+  min-height: 24.5rem;
+  border-radius: 0.5rem;
+  background-color: var(--panel);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+/* No hero/OG image on the post — the shared default is a small logo, not a
+   photo, so it sits centered on the navy hero tone instead of being cropped
+   edge-to-edge like a real photo would be. */
+.igd-featured--fallback {
+  background-color: var(--hero-bg);
+  background-size: 40%;
+}
+.igd-featured__card {
+  position: absolute;
+  bottom: 1.75rem;
+  left: 1.5rem;
+  max-width: 85%;
+  width: 25rem;
+  background: #fff;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.5rem 1.5rem rgba(15, 23, 42, 0.18);
+  padding: 1.25rem;
+}
+.igd-featured__section {
+  margin: 0 0 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.igd-featured__title { margin: 0 0 0.6rem; font-size: 1.4rem; line-height: 1.25; }
+.igd-featured__title a { color: var(--text); text-decoration: none; }
+.igd-featured__title a:hover { color: var(--accent); }
+.igd-featured__byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
   font-size: 0.875rem;
-  line-height: 1.4;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 0.6rem;
 }
-.igd-chip { font-size: 0.8rem; padding: 0.25rem 0.7rem; color: var(--muted); }
-.igd-pill:hover,
-.igd-chip:hover { border-color: var(--accent); color: var(--accent); }
-.igd-pill.is-active,
-.igd-chip.is-active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+.igd-featured__avatar { width: 28px; height: 28px; border-radius: 50%; display: block; }
+.igd-featured__excerpt {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
-.igd-pill__count { opacity: 0.6; font-variant-numeric: tabular-nums; margin-left: 0.15rem; }
 
-.igd-index-status { color: var(--muted); font-size: 0.85rem; margin: 0 0 1rem; }
+/* Sidebar — categories widget. `flex: 1` on both the wrapper and the card
+   makes it stretch to fill the row (see `.igd-blog-flow__item--sidebar`
+   above), so it always matches the featured card's height exactly. */
+.igd-blog-sidebar { display: flex; flex-direction: column; flex: 1; }
+.igd-sidebar-card {
+  flex: 1;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.125);
+  border-radius: 0.5rem;
+  padding: 1.75rem;
+}
+.igd-sidebar-card__title { margin: 0 0 0.75rem; font-size: 1rem; font-weight: 600; }
+.igd-sidebar-card ul { list-style: none; margin: 0; padding: 0; }
+.igd-sidebar-card li:not(:last-child) { border-bottom: 1px solid rgba(0, 0, 0, 0.125); }
+.igd-sidebar-card li a {
+  display: block;
+  padding: 0.625rem 0;
+  color: #212529;
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+.igd-sidebar-card li a:hover,
+.igd-sidebar-card li a[aria-current='page'] { color: var(--accent); }
 
-.igd-index-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
-.igd-index-card {
-  background: var(--panel);
+/* Plain grid card — fixed total height AND a fixed-height media region, so
+   both the card and its image are identical everywhere. The text block
+   below the image is what flexes: `__body` is `flex: 1`, and its footer's
+   `margin-top: auto` pins "Continue Reading" to the body's bottom edge, so a
+   short excerpt just leaves blank space above it instead of shrinking the
+   image to compensate. */
+.igd-blog-card {
+  height: 26rem;
+  background: #fff;
   border: 1px solid var(--border);
   border-radius: 0.6rem;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+/* Explicit fixed height, not a flex-basis/grow share of the card — always
+   exactly 12rem regardless of the card's own height or the text below it. */
+.igd-blog-card__media-link { display: block; height: 12rem; flex-shrink: 0; }
+.igd-blog-card__media { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Fallback logo: `contain` on the navy hero tone instead of a cropped `cover`. */
+.igd-blog-card__media--fallback { object-fit: contain; padding: 15% 25%; background: var(--hero-bg); }
+.igd-blog-card__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   padding-bottom: 1rem;
 }
-/* `display: flex` above is an author rule and so outranks the UA stylesheet's
-   `[hidden] { display: none }` — without this the filter sets `hidden` on every
-   non-matching card and none of them actually disappear. */
-.igd-index-card[hidden] { display: none; }
-.igd-index-card__link { text-decoration: none; color: inherit; }
-.igd-index-card__media {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1140 / 425;
-  object-fit: cover;
-  display: block;
+/* `flex-shrink: 0` on every text block: without it, a body that's even
+   slightly shorter than its content's natural height squeezes the
+   `-webkit-line-clamp` boxes below the height they need for their own
+   line count, which renders as garbled, part-clipped text rather than a
+   clean 2/3-line truncation. */
+.igd-blog-card__title {
+  flex-shrink: 0;
+  font-size: 1.05rem;
+  margin: 1rem 1rem 0.5rem;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
-.igd-index-card__media--empty { background: linear-gradient(135deg, #eef1f6, #dfe6f2); }
-.igd-index-card h2 { font-size: 1.05rem; margin: 1rem 1rem 0.5rem; line-height: 1.3; }
-.igd-index-card__link:hover h2 { color: var(--accent); }
-
-.igd-index-card__meta {
+.igd-blog-card__title a { color: var(--text); text-decoration: none; }
+.igd-blog-card__title a:hover { color: var(--accent); }
+.igd-blog-card__byline {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   margin: 0 1rem 0.5rem;
   color: var(--muted);
   font-size: 0.8rem;
+  font-weight: 700;
 }
-.igd-index-card__section {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 0.3rem;
-  padding: 0.1rem 0.45rem;
-  color: var(--text);
-}
-.igd-index-card__excerpt {
+.igd-blog-card__avatar { width: 24px; height: 24px; border-radius: 50%; display: block; }
+.igd-blog-card__excerpt {
+  flex-shrink: 0;
   margin: 0 1rem 0.75rem;
   color: var(--muted);
   font-size: 0.9rem;
-  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
 }
-.igd-index-card__footer {
+.igd-blog-card__footer { flex-shrink: 0; margin: auto 1rem 0; }
+.igd-blog-card__link { color: var(--accent); font-weight: 600; font-size: 0.875rem; text-decoration: none; }
+.igd-blog-card__link:hover { text-decoration: underline; }
+
+/* Pagination — circular page numbers, matches the real "1 2 3 4 … Next »". */
+.igd-pagination { margin: 2.5rem 0; }
+.igd-pagination__list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0 1rem;
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-.igd-index-card__tags { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-
-.igd-index-empty { color: var(--muted); }
-.igd-index-empty button {
-  font: inherit;
-  color: var(--accent);
-  background: none;
-  border: 0;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
   padding: 0;
-  cursor: pointer;
-  text-decoration: underline;
 }
-
-@media (max-width: 62rem) {
-  .igd-index-grid { grid-template-columns: 1fr; }
+.igd-pagination__num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.5rem;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--border);
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 0.9rem;
 }
+.igd-pagination__num--prev,
+.igd-pagination__num--next { border-radius: 1.15rem; padding: 0 0.9rem; }
+.igd-pagination__num:hover { background: var(--panel); }
+.igd-pagination__num.is-current { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* CTA banner — the one content block with no existing component to reuse. */
 .igd-cta {
@@ -240,60 +383,76 @@ main.igd-main--full { max-width: none; padding: 0; }
   align-items: start;
 }
 .igd-post-body { min-width: 0; grid-column: 2; grid-row: 1; }
-.igd-post-aside { position: sticky; top: 2rem; grid-column: 1; grid-row: 1; }
+.igd-post-aside {
+  position: sticky;
+  top: 2rem;
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
 
-.igd-toc { border-right: 2px solid var(--border); padding-right: 1rem; }
-.igd-toc__heading { font-weight: 700; margin: 0 0 0.75rem; font-size: 0.95rem; }
+/* Boxed sidebar card — mirrors the real `.sidebar-card` (white box, subtle
+   border, internal scroll once the list outgrows the viewport). */
+.igd-toc {
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.125);
+  border-radius: 0.5rem;
+  padding: 1.75rem;
+  max-height: calc(100vh - 8rem);
+  overflow-y: auto;
+}
+.igd-toc__heading { font-weight: 600; margin: 0 0 0.75rem; font-size: 1rem; }
 .igd-toc ul { list-style: none; margin: 0; padding: 0; }
-.igd-toc__item { margin-bottom: 0.5rem; font-size: 0.875rem; line-height: 1.4; }
-.igd-toc__item--sub { padding-left: 0.85rem; }
-.igd-toc a { color: var(--muted); text-decoration: none; }
+.igd-toc__item { font-size: 0.875rem; line-height: 1.4; }
+.igd-toc__item:not(:last-child) { border-bottom: 1px solid rgba(0, 0, 0, 0.125); }
+.igd-toc__item a { display: block; padding: 0.6rem 0; }
+.igd-toc__item--sub a { padding-left: 0.85rem; }
+.igd-toc a { color: #212529; text-decoration: none; }
 .igd-toc a:hover { color: var(--accent); }
 .igd-toc a.is-active { color: var(--accent); font-weight: 600; }
 
-/* Clean, light post header — matches infragistics.com/blogs (white background,
-   dark title, gray metadata, small featured image beside the text). */
+/* Post header band — mirrors the dark-navy `.blog-header` on
+   infragistics.com/blogs (navy background, white title/meta, small featured
+   image beside the text). */
 .igd-hero {
-  background: #fff;
-  color: var(--text);
-  padding: 2.5rem 1.5rem 2rem;
-  border-bottom: 1px solid var(--border);
+  background: var(--hero-bg);
+  color: #fff;
+  padding: 2.5rem 1.5rem 2.75rem;
 }
 .igd-hero__inner { max-width: 72rem; margin: 0 auto; }
-.igd-hero__crumbs { font-size: 0.85rem; color: var(--muted); margin-bottom: 1rem; }
-.igd-hero__crumbs a { color: var(--accent); text-decoration: none; }
+.igd-hero__crumbs { font-size: 0.85rem; color: rgba(255, 255, 255, 0.7); margin-bottom: 1.5rem; }
+.igd-hero__crumbs a { color: #fff; text-decoration: none; }
 .igd-hero__crumbs a:hover { text-decoration: underline; }
-.igd-hero__sep { margin: 0 0.4rem; color: var(--muted); opacity: 0.55; }
-.igd-hero__current { color: var(--muted); }
+.igd-hero__sep { margin: 0 0.4rem; color: rgba(255, 255, 255, 0.5); }
+.igd-hero__current { color: rgba(255, 255, 255, 0.7); }
 .igd-hero__body { display: flex; gap: 2rem; align-items: center; }
 .igd-hero__media { flex: 0 0 auto; width: clamp(5rem, 12%, 8rem); }
 .igd-hero__media img { width: 100%; height: auto; display: block; }
 .igd-hero__text { flex: 1; min-width: 0; }
 .igd-hero__text h1 {
-  margin: 0 0 0.75rem;
-  font-size: clamp(1.75rem, 3.5vw, 2.6rem);
-  line-height: 1.15;
-  color: var(--text);
+  margin: 0 0 1rem;
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  line-height: 1.1;
+  color: #fff;
   font-weight: 700;
 }
-.igd-hero__standfirst { margin: 0 0 1.25rem; font-size: 1.1rem; line-height: 1.5; color: #3a414c; }
+.igd-hero__standfirst { margin: 0 0 1.25rem; font-size: 1.1rem; line-height: 1.5; color: rgba(255, 255, 255, 0.85); }
 .igd-hero__meta {
   display: flex; flex-wrap: wrap; align-items: center;
-  gap: 1rem; font-size: 0.85rem; font-weight: 600; color: var(--muted);
+  gap: 1rem; font-size: 0.875rem; font-weight: 700; color: rgba(255, 255, 255, 0.85);
 }
 .igd-hero__author { display: inline-flex; align-items: center; gap: 0.5rem; }
 .igd-hero__avatar { width: 30px; height: 30px; border-radius: 50%; display: block; }
-.igd-hero__meta a { color: var(--accent); text-decoration: none; }
+.igd-hero__meta a { color: #fff; text-decoration: none; }
 .igd-hero__meta a:hover { text-decoration: underline; }
 
-/* Release template: social share row (mirrors infragistics.com/blogs). Sits in
-   its own band just below the hero, right-aligned within the content width. */
+/* Social share row — lives in the left sidebar below the TOC card, mirroring
+   the ShareThis row under the TOC on infragistics.com/blogs single posts. */
 .igd-share {
-  max-width: 76rem;
-  margin: 0 auto;
-  padding: 1rem 1.5rem 0;
   display: flex;
-  justify-content: flex-end;
   gap: 0.5rem;
 }
 .igd-share__btn {
@@ -342,7 +501,7 @@ main.igd-main--full { max-width: none; padding: 0; }
   .igd-post-layout { grid-template-columns: 1fr; }
   .igd-post-body { grid-column: 1; grid-row: auto; }
   .igd-post-aside { position: static; grid-column: 1; grid-row: auto; }
-  .igd-toc { border-right: none; padding-right: 0; }
+  .igd-toc { max-height: none; }
 }
 @media (max-width: 48rem) {
   .igd-hero__body { flex-direction: column; gap: 1.5rem; }
@@ -360,6 +519,79 @@ main.igd-main--full { max-width: none; padding: 0; }
   border-radius: 0.4rem;
 }
 
+/* Markdown tables — wrapped in `.igd-table-wrap` (by the `table` MDX-component
+   override for the plain body, and by a string-wrap in lib/render-markdown.ts
+   for content blocks — see both for why). The wrapper, not the table itself,
+   owns overflow/border/margin: `display: block` directly on a <table> breaks
+   its own table-layout box, so `width: 100%` stops filling the real content
+   width and the table just shrinks to its content instead. */
+.igd-table-wrap {
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.prose thead { background: var(--panel); }
+.prose th,
+.prose td {
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.prose thead th { font-weight: 700; border-bottom: 2px solid var(--border); white-space: nowrap; }
+.prose tbody tr:last-child td { border-bottom: 0; }
+.prose tbody tr:nth-child(even) { background: rgba(15, 23, 42, 0.02); }
+.prose tbody tr:hover { background: rgba(11, 111, 194, 0.05); }
+
+/* Fenced code blocks — Shiki (configured in astro.config.mjs + lib/shiki-theme.ts)
+   inlines its own token colors via `style`; this just gives the block itself
+   frame/spacing so it reads as a distinct element rather than a raw dump. */
+.prose pre {
+  position: relative;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 1.5rem 0;
+}
+.prose pre code { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
+
+/* "Copy" button injected into every code block by BaseLayout.astro's script. */
+.igd-copy-btn {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.igd-copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+.igd-copy-btn.is-copied { color: #fff; background: var(--accent); border-color: var(--accent); }
+.prose :not(pre) > code {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.875em;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+}
+
 /* Related articles (ported from Keystatic) + the footer band that wraps it. */
 .igd-post-footer { max-width: 76rem; margin: 0 auto; padding: 0 1.5rem 3rem; }
 .igd-related h2 { font-size: 1.5rem; margin: 0 0 1.5rem; }
@@ -374,14 +606,13 @@ main.igd-main--full { max-width: none; padding: 0; }
   padding-bottom: 1rem;
 }
 .igd-related__card a { text-decoration: none; color: inherit; }
-.igd-related__media {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1140 / 425;
-  object-fit: cover;
-  display: block;
-}
-.igd-related__media--empty { background: linear-gradient(135deg, #eef1f6, #dfe6f2); }
+/* Same technique as the blog-index cards (.igd-blog-card__media-link): a
+   fixed-height container so the image is identical everywhere regardless of
+   the card's content, filled edge-to-edge rather than aspect-ratio-boxed. */
+.igd-related__media-link { display: block; height: 12rem; flex-shrink: 0; }
+.igd-related__media { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Fallback logo: `contain` on the navy hero tone instead of a cropped `cover`. */
+.igd-related__media--fallback { object-fit: contain; padding: 15% 25%; background: var(--hero-bg); }
 .igd-related__card h3 { font-size: 1.05rem; margin: 1rem 1rem 0.5rem; line-height: 1.3; }
 .igd-related__card a:hover h3 { color: var(--accent); }
 .igd-related__card p {

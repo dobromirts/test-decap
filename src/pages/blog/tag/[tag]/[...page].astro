@@ -1,0 +1,38 @@
+---
+/**
+ * Tag archive — same listing as the category archive, filtered to posts
+ * carrying one tag. Mirrors a WordPress tag archive (infragistics.com/blogs
+ * only exposes categories in its sidebar, so tag pages reuse that same
+ * category sidebar rather than inventing a tag widget the real site has none of).
+ */
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import BlogArchive from '../../../../components/BlogArchive.astro';
+import { sortedPosts, sectionFacets, tagFacets, slugify } from '../../../../lib/blog';
+
+export async function getStaticPaths({ paginate }: { paginate: Function }) {
+  const PAGE_SIZE = 9;
+  const allPosts = sortedPosts(await getCollection('blog', (p) => !p.data.draft));
+  const tags = tagFacets(allPosts);
+
+  return tags.flatMap((facet) => {
+    const postsWithTag = allPosts.filter((p) => p.data.tags.some((t) => slugify(t) === facet.slug));
+    return paginate(postsWithTag, {
+      params: { tag: facet.slug },
+      pageSize: PAGE_SIZE,
+      props: { label: facet.label, slug: facet.slug },
+    });
+  });
+}
+
+const { page, label, slug } = Astro.props;
+const allPosts = sortedPosts(await getCollection('blog', (p) => !p.data.draft));
+const sections = sectionFacets(allPosts);
+---
+
+<BaseLayout title={`Blog — #${label}`} fullWidth>
+  <div class="igd-blog-container">
+    <h1 class="sr-only">Blog — #{label}</h1>
+    <BlogArchive page={page} basePath={`/blog/tag/${slug}`} sections={sections} />
+  </div>
+</BaseLayout>

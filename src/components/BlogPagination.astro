@@ -1,0 +1,72 @@
+---
+/**
+ * Numbered pager — mirrors the `.pagination .page-numbers` circles on
+ * infragistics.com/blogs ("1 2 3 4 … 31 Next »"). Astro's `page.url.prev/next`
+ * only cover the adjacent pages, so arbitrary page numbers are built from
+ * `basePath` using Astro's own `[...page]` convention: page 1 has no suffix,
+ * page N>1 is `${basePath}/${N}`.
+ */
+import type { Page } from 'astro';
+
+interface Props {
+  page: Page<unknown>;
+  basePath: string;
+}
+
+const { page, basePath } = Astro.props;
+
+function pageUrl(n: number): string {
+  return n === 1 ? `${basePath}/` : `${basePath}/${n}/`;
+}
+
+// Always show the first and last page, the current page and its neighbors;
+// collapse the rest into a single ellipsis on each side.
+const { currentPage, lastPage } = page;
+const numbers: (number | 'ellipsis')[] = [];
+if (lastPage > 1) {
+  let prev = 0;
+  for (let n = 1; n <= lastPage; n++) {
+    if (n === 1 || n === lastPage || Math.abs(n - currentPage) <= 1) {
+      if (prev && n - prev > 1) numbers.push('ellipsis');
+      numbers.push(n);
+      prev = n;
+    }
+  }
+}
+---
+
+{
+  lastPage > 1 && (
+    <nav class="igd-pagination" aria-label="Pagination">
+      <ul class="igd-pagination__list">
+        {page.url.prev && (
+          <li>
+            <a class="igd-pagination__num igd-pagination__num--prev" href={page.url.prev} rel="prev">
+              « Prev
+            </a>
+          </li>
+        )}
+        {numbers.map((n) =>
+          n === 'ellipsis' ? (
+            <li aria-hidden="true">…</li>
+          ) : (
+            <li>
+              {n === currentPage ? (
+                <span class="igd-pagination__num is-current" aria-current="page">{n}</span>
+              ) : (
+                <a class="igd-pagination__num" href={pageUrl(n)}>{n}</a>
+              )}
+            </li>
+          ),
+        )}
+        {page.url.next && (
+          <li>
+            <a class="igd-pagination__num igd-pagination__num--next" href={page.url.next} rel="next">
+              Next »
+            </a>
+          </li>
+        )}
+      </ul>
+    </nav>
+  )
+}

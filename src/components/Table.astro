@@ -1,0 +1,11 @@
+---
+/**
+ * Overrides the plain `<table>` a markdown table compiles to (registered in
+ * mdx-components.ts), wrapping it in a scrollable frame. See `.igd-table-wrap`
+ * in global.css for why this can't just be a style on `<table>` itself.
+ */
+---
+
+<div class="igd-table-wrap">
+  <table><slot /></table>
+</div>

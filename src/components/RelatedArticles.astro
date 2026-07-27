@@ -8,6 +8,7 @@
  */
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { getPublicImageSize } from '../lib/image-size';
+import { resolvePostImage, DEFAULT_HERO_IMAGE } from '../lib/blog';
 
 interface Props {
   current: CollectionEntry<'blog'>;
@@ -40,11 +41,15 @@ const filler = [...all.filter(sharesATag).sort(byDate), ...all.sort(byDate)].fil
 const posts = [...picked, ...filler].slice(0, limit);
 
 const cards = await Promise.all(
-  posts.map(async (post) => ({
-    post,
-    image: post.data.heroImage ?? post.data.seo?.ogImage ?? null,
-    size: await getPublicImageSize(post.data.heroImage ?? post.data.seo?.ogImage),
-  })),
+  posts.map(async (post) => {
+    const image = resolvePostImage(post);
+    return {
+      post,
+      image,
+      isFallback: image === DEFAULT_HERO_IMAGE,
+      size: await getPublicImageSize(post.data.heroImage ?? post.data.seo?.ogImage),
+    };
+  }),
 );
 ---
 
@@ -53,22 +58,20 @@ const cards = await Promise.all(
     <section class="igd-related" aria-labelledby="relatedArticles">
       <h2 id="relatedArticles">Related Articles</h2>
       <div class="igd-related__grid">
-        {cards.map(({ post, image, size }) => (
+        {cards.map(({ post, image, isFallback, size }) => (
           <article class="igd-related__card">
+            <a class="igd-related__media-link" href={`/blog/${post.id}/`} tabindex="-1" aria-hidden="true">
+              <img
+                class:list={['igd-related__media', isFallback && 'igd-related__media--fallback']}
+                src={image}
+                alt=""
+                width={size?.width}
+                height={size?.height}
+                loading="lazy"
+                decoding="async"
+              />
+            </a>
             <a href={`/blog/${post.id}/`}>
-              {image ? (
-                <img
-                  class="igd-related__media"
-                  src={image}
-                  alt=""
-                  width={size?.width}
-                  height={size?.height}
-                  loading="lazy"
-                  decoding="async"
-                />
-              ) : (
-                <div class="igd-related__media igd-related__media--empty" aria-hidden="true" />
-              )}
               <h3>{post.data.title}</h3>
             </a>
             {post.data.description && <p>{post.data.description}</p>}

@@ -1,0 +1,46 @@
+---
+/**
+ * The big lead-story card at the top of the blog index — mirrors
+ * `.post-featured` on infragistics.com/blogs: the hero image fills the card
+ * as a background photo, with a white text panel overlaid at the bottom-left.
+ * Only ever the single most recent post, and only on page 1.
+ */
+import type { CollectionEntry } from 'astro:content';
+import { resolvePostImage, DEFAULT_HERO_IMAGE, authorAvatar } from '../lib/blog';
+
+interface Props {
+  post: CollectionEntry<'blog'>;
+}
+
+const { post } = Astro.props;
+const image = resolvePostImage(post);
+const avatar = authorAvatar(post.data.author);
+// The fallback is a small logo, not a photo — `cover` would zoom/crop it into
+// mush, so it gets its own modifier (contain, centered, on the navy hero tone)
+// instead of the real-photo treatment.
+const isFallback = image === DEFAULT_HERO_IMAGE;
+const section = post.data.section?.trim() || 'Uncategorized';
+const dateFormat = { month: 'short', day: 'numeric', year: 'numeric' } as const;
+---
+
+<article
+  class:list={['igd-featured', isFallback && 'igd-featured--fallback']}
+  style={`background-image: url('${image}')`}
+>
+  <div class="igd-featured__card">
+    <p class="igd-featured__section">{section}</p>
+    <h2 class="igd-featured__title">
+      <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+    </h2>
+    <div class="igd-featured__byline">
+      <img class="igd-featured__avatar" src={avatar} alt="" width="28" height="28" loading="lazy" decoding="async" />
+      {post.data.author && <span>{post.data.author}</span>}
+      {post.data.publishDate && (
+        <time datetime={post.data.publishDate.toISOString().slice(0, 10)}>
+          {post.data.publishDate.toLocaleDateString('en-US', dateFormat)}
+        </time>
+      )}
+    </div>
+    {post.data.description && <p class="igd-featured__excerpt">{post.data.description}</p>}
+  </div>
+</article>

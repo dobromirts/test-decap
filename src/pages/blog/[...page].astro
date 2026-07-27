@@ -1,0 +1,27 @@
+---
+/**
+ * Blog index — a featured lead post + category sidebar sharing the first
+ * row, then a paginated 3-up card grid, mirroring infragistics.com/blogs.
+ */
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import BlogArchive from '../../components/BlogArchive.astro';
+import { sortedPosts, sectionFacets } from '../../lib/blog';
+
+export async function getStaticPaths({ paginate }: { paginate: Function }) {
+  const PAGE_SIZE = 10;
+  const posts = sortedPosts(await getCollection('blog', (p) => !p.data.draft));
+  return paginate(posts, { pageSize: PAGE_SIZE });
+}
+
+const { page } = Astro.props;
+const allPosts = sortedPosts(await getCollection('blog', (p) => !p.data.draft));
+const sections = sectionFacets(allPosts);
+---
+
+<BaseLayout title="Blog" fullWidth>
+  <div class="igd-blog-container">
+    <h1 class="sr-only">Blog</h1>
+    <BlogArchive page={page} basePath="/blog" sections={sections} showFeatured allActive />
+  </div>
+</BaseLayout>

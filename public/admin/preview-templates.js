@@ -65,14 +65,82 @@
     return fromMediaStore(p, state) || p;
   }
 
-  /** Render a markdown string via the `marked` CDN build (see index.html). */
+  /**
+   * Render a markdown string via the `marked` CDN build (see index.html).
+   * Wraps any table the same way lib/render-markdown.ts does server-side
+   * (`.igd-table-wrap` in global.css — display:block on <table> itself
+   * breaks its own layout, so the wrapper owns the scroll/border/margin).
+   */
   function md(s) {
     if (!s) return '';
     try {
-      return window.marked ? (window.marked.parse ? window.marked.parse(s) : window.marked(s)) : String(s);
+      var html = window.marked ? (window.marked.parse ? window.marked.parse(s) : window.marked(s)) : String(s);
+      return html.replace(/<table>/g, '<div class="igd-table-wrap"><table>').replace(/<\/table>/g, '</table></div>');
     } catch (e) {
       return String(s);
     }
+  }
+
+  /**
+   * Byline avatars — MUST be kept in sync with AUTHOR_AVATARS in
+   * src/lib/blog.ts. Duplicated rather than imported because this file is a
+   * plain browser script with no build step (see the file header); the two
+   * runtimes mirroring each other by hand is the same pattern import.js and
+   * scripts/import-blog.mjs already use.
+   */
+  var AUTHOR_AVATARS = {
+    'Radoslav Mirchev':
+      'https://secure.gravatar.com/avatar/44593f84101e630ba3aedc00a95528641f68bb6225523d5160ba7c99263d4ff0?s=64&d=mm&r=g',
+    'Marina Stoyanova':
+      'https://secure.gravatar.com/avatar/7ea91f3e3ef601f620636062c06135aa8d58f33d5baf4a4acdfc935d07ab2cc3?s=64&d=mm&r=g',
+    'Plamen Dobrev':
+      'https://secure.gravatar.com/avatar/2b7ed00464ea4e9ca63a181f6f62396c4d96c012d99bc4e833326be97aa8965c?s=64&d=mm&r=g',
+    'Ivan Petrov':
+      'https://secure.gravatar.com/avatar/e9e578fd00af81efc4f9e67af1ba45c60a84090506baf2ae8ad44e67b217bbd4?s=64&d=mm&r=g',
+    'John McGuigan':
+      'https://secure.gravatar.com/avatar/1fb9070423ff1be9892282f51946617f8315af5fb5c616743ade8ee8f46f0ad0?s=64&d=mm&r=g',
+  };
+  var DEFAULT_AVATAR = 'https://static.infragistics.com/marketing/Website/blogs/infragistics-blog-icon.svg';
+  function authorAvatar(name) {
+    return (name && AUTHOR_AVATARS[name]) || DEFAULT_AVATAR;
+  }
+
+  /**
+   * Slug generator matching the one Astro's markdown pipeline uses
+   * (github-slugger, via rehype-slug) closely enough for typical ASCII
+   * headings: lowercase, strip punctuation, spaces -> hyphens, and
+   * de-duplicate repeats with a -1/-2 suffix. Scoped to one call so dedup
+   * counts reset per preview render, mirroring extractContentHeadings() in
+   * src/lib/content-headings.ts (the real, server-side equivalent).
+   */
+  function makeSlugger() {
+    var counts = {};
+    return function (text) {
+      var base = String(text)
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .replace(/\s+/g, '-');
+      var n = counts[base];
+      counts[base] = n === undefined ? 0 : n + 1;
+      return n === undefined ? base : base + '-' + n;
+    };
+  }
+
+  /**
+   * Like `md()`, but also stamps an `id` on every h2/h3 (marked's default
+   * output has none) and appends {depth, slug, text} to `headingsOut` — the
+   * ToC below is built from that list, so its anchors resolve to real
+   * elements in this same preview instead of just linking nowhere.
+   */
+  function mdWithHeadings(raw, slugger, headingsOut) {
+    var html = md(raw);
+    return html.replace(/<h([23])>([\s\S]*?)<\/h\1>/g, function (whole, depth, inner) {
+      var text = inner.replace(/<[^>]+>/g, '').trim();
+      var slug = slugger(text);
+      headingsOut.push({ depth: Number(depth), slug: slug, text: text });
+      return '<h' + depth + ' id="' + slug + '">' + inner + '</h' + depth + '>';
+    });
   }
 
   /**
@@ -85,7 +153,7 @@
    * The pane is narrow, so the responsive breakpoints in layout.css collapse
    * the grid here exactly as they do on a phone-width page (still WYSIWYG).
    */
-  function renderBlock(b, i, state) {
+  function renderBlock(b, i, state, slugger, headingsOut) {
     // Decap's `field:` (singular) writes scalars, so a columns/grid cell IS the
     // markdown string. Bento cells use `fields:` (plural) → objects.
     var cells = b.cells || [];
@@ -93,7 +161,7 @@
 
     switch (b.type) {
       case 'text':
-        return h('div', { key: i, dangerouslySetInnerHTML: { __html: md(b.body) } });
+        return h('div', { key: i, dangerouslySetInnerHTML: { __html: mdWithHeadings(b.body, slugger, headingsOut) } });
 
       case 'image':
         return h(
@@ -108,7 +176,7 @@
           'aside',
           { key: i, className: 'igd-aside igd-aside--' + (b.variant || 'note') },
           b.title ? h('span', { className: 'igd-aside__title' }, b.title) : null,
-          h('div', { dangerouslySetInnerHTML: { __html: md(b.body) } }),
+          h('div', { dangerouslySetInnerHTML: { __html: mdWithHeadings(b.body, slugger, headingsOut) } }),
         );
 
       case 'columns':
@@ -233,12 +301,49 @@
       var listImm = e.getIn(['data', 'content']);
       var blocks = listImm && listImm.toJS ? listImm.toJS() : [];
       var rawBody = g('body') || '';
+      // Collects every h2/h3 found while rendering, in DOM order — the ToC
+      // below is built from this, so it's populated by the same pass that
+      // renders the body rather than a second, possibly-inconsistent one.
+      var slugger = makeSlugger();
+      var tocHeadings = [];
       var body =
         blocks && blocks.length
           ? blocks.map(function (b, i) {
-              return renderBlock(b, i, state);
+              return renderBlock(b, i, state, slugger, tocHeadings);
             })
-          : h('div', { className: 'igd-md-body', dangerouslySetInnerHTML: { __html: md(rawBody) } });
+          : h('div', {
+              className: 'igd-md-body',
+              dangerouslySetInnerHTML: { __html: mdWithHeadings(rawBody, slugger, tocHeadings) },
+            });
+
+      // Mirrors PostToc.astro: only h2/h3, and only shown once there's more
+      // than one — matching the real page's own threshold.
+      var tocItems = tocHeadings.filter(function (hd) {
+        return hd.depth === 2 || hd.depth === 3;
+      });
+      var tocDom =
+        tocItems.length > 1
+          ? h(
+              'aside',
+              { className: 'igd-post-aside' },
+              h(
+                'nav',
+                { className: 'igd-toc', 'aria-labelledby': 'igd-toc-heading' },
+                h('p', { className: 'igd-toc__heading', id: 'igd-toc-heading' }, 'Table of Contents'),
+                h(
+                  'ul',
+                  {},
+                  tocItems.map(function (hd, i) {
+                    return h(
+                      'li',
+                      { key: i, className: 'igd-toc__item' + (hd.depth === 3 ? ' igd-toc__item--sub' : '') },
+                      h('a', { href: '#' + hd.slug }, hd.text),
+                    );
+                  }),
+                ),
+              ),
+            )
+          : null;
 
       // Styled hero — mirrors BlogHero.astro's DOM so the compiled site CSS
       // (registered below) styles it: breadcrumb, media, title, standfirst, meta.
@@ -270,7 +375,14 @@
                 ? h(
                     'div',
                     { className: 'igd-hero__meta' },
-                    author ? h('span', { className: 'igd-hero__author' }, author) : null,
+                    author
+                      ? h(
+                          'span',
+                          { className: 'igd-hero__author' },
+                          h('img', { className: 'igd-hero__avatar', src: authorAvatar(author), alt: '' }),
+                          author,
+                        )
+                      : null,
                     date ? h('time', {}, String(date).slice(0, 10)) : null,
                   )
                 : null,
@@ -295,7 +407,8 @@
           : null;
 
       // Same element/class chain as [...slug].astro: full-bleed hero, then the
-      // post layout + prose article, so the compiled site CSS applies verbatim.
+      // post layout + prose article + TOC aside, so the compiled site CSS
+      // (including the two-column grid) applies verbatim.
       return h(
         'div',
         {},
@@ -307,6 +420,7 @@
             'div',
             { className: 'igd-post-layout' },
             h('article', { className: 'prose igd-post-body' }, body, cats),
+            tocDom,
           ),
         ),
       );
