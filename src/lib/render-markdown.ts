@@ -27,5 +27,20 @@ export async function renderMarkdown(input: string | undefined | null): Promise<
   // (Table.astro's `table` override only applies to the MDX body), so a
   // <table> emitted here is wrapped by hand — same markup Table.astro
   // produces, for the same `.igd-table-wrap` CSS in global.css.
-  return code.replace(/<table>/g, '<div class="igd-table-wrap"><table>').replace(/<\/table>/g, '</table></div>');
+  //
+  // Matches `<table\b[^>]*>` rather than the bare `<table>` a markdown table
+  // compiles to, because a content block's source markdown can also contain a
+  // raw HTML <table> carrying its own attributes (e.g. imported WordPress
+  // content) — a bare-tag-only match would silently skip wrapping those. The
+  // whole open+close pair is captured as one unit and left untouched if it's
+  // already wrapped, so this stays idempotent instead of adding a second,
+  // unmatched closing </div> when re-run over already-wrapped output (which is
+  // exactly what broke the imported `angular-vs-react` comparison table: the
+  // old bare-tag regex didn't match its attributed opening tag, but still
+  // matched — and re-wrapped — every closing tag unconditionally).
+  return code.replace(
+    /(<div class="igd-table-wrap">)?(<table\b[^>]*>[\s\S]*?<\/table>)(<\/div>)?/g,
+    (m, openWrap, table, closeWrap) =>
+      openWrap && closeWrap ? m : `<div class="igd-table-wrap">${table}</div>`,
+  );
 }

@@ -1,6 +1,6 @@
 ---
 /**
- * Tag archive — same listing as the category archive, filtered to posts
+ * Tag archive - same listing as the category archive, filtered to posts
  * carrying one tag. Mirrors a WordPress tag archive (infragistics.com/blogs
  * only exposes categories in its sidebar, so tag pages reuse that same
  * category sidebar rather than inventing a tag widget the real site has none of).
@@ -30,9 +30,9 @@ const allPosts = sortedPosts(await getCollection('blog', (p) => !p.data.draft));
 const sections = sectionFacets(allPosts);
 ---
 
-<BaseLayout title={`Blog — #${label}`} fullWidth>
+<BaseLayout title={`Blog - #${label}`} fullWidth>
   <div class="igd-blog-container">
-    <h1 class="sr-only">Blog — #{label}</h1>
+    <h1 class="sr-only">Blog - #{label}</h1>
     <BlogArchive page={page} basePath={`/blog/tag/${slug}`} sections={sections} />
   </div>
 </BaseLayout>

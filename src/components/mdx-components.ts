@@ -16,7 +16,6 @@ import GridCell from './GridCell.astro';
 // `igniteui-astro-components` (each .astro is imported via its full subpath):
 import Badge from 'igniteui-astro-components/components/mdx/Badge.astro';
 import DocsAside from 'igniteui-astro-components/components/mdx/DocsAside.astro';
-import PlatformBlock from 'igniteui-astro-components/components/mdx/PlatformBlock.astro';
 
 /**
  * Component map passed to <Content components={components} /> so CMS-authored
@@ -25,7 +24,6 @@ import PlatformBlock from 'igniteui-astro-components/components/mdx/PlatformBloc
 export const components = {
   Badge,
   DocsAside,
-  PlatformBlock,
   ProductCard,
   Column,
   Columns,

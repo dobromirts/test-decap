@@ -1,6 +1,6 @@
 ---
 /**
- * Category archive — same featured-free listing as the main index, filtered
+ * Category archive - same featured-free listing as the main index, filtered
  * to one section. Mirrors infragistics.com/blogs/category/<slug>.
  */
 import { getCollection } from 'astro:content';
@@ -28,9 +28,9 @@ const allPosts = sortedPosts(await getCollection('blog', (p) => !p.data.draft));
 const sections = sectionFacets(allPosts);
 ---
 
-<BaseLayout title={`Blog — ${label}`} fullWidth>
+<BaseLayout title={`Blog - ${label}`} fullWidth>
   <div class="igd-blog-container">
-    <h1 class="sr-only">Blog — {label}</h1>
+    <h1 class="sr-only">Blog - {label}</h1>
     <BlogArchive page={page} basePath={`/blog/category/${slug}`} sections={sections} activeSlug={slug} />
   </div>
 </BaseLayout>

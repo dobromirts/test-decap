@@ -3,19 +3,31 @@
  * Browser port of scripts/import-blog.mjs. Lets an editor pick a colocated
  * article folder (an .md + an assets/ folder) and imports it as a draft:
  *   1. parse + normalize the markdown in the browser (js-yaml from CDN),
- *   2. relocate images to public/uploads/<slug>/ and rewrite their paths,
- *   3. map the article's SEO fields (meta_description, focus_keywords, …) into
- *      the collection's `seo` block,
- *   4. promote the first image to heroImage,
- *   5. write the entry + assets in one persistEntry call to the local proxy.
+ *   2. decode HTML entities (title/excerpt/body from a WordPress-style export
+ *      are entity-encoded, e.g. `Enabled &amp; Disabled`),
+ *   3. relocate images to public/uploads/<slug>/ and rewrite their paths
+ *      (qualifying a root-relative legacy path with the production origin
+ *      when there's no local copy to relocate),
+ *   4. map the article's SEO fields (meta_description, focus_keywords, a
+ *      nested WordPress-export `seo: {...}` block, …) into the collection's
+ *      `seo` block,
+ *   5. promote the first image to heroImage,
+ *   6. make the body JSX-safe (MDX compiles it as JSX — self-close void
+ *      elements, escape stray braces, wrap a raw HTML <table>) and write it
+ *      as a plain, single-body post — the same shape as every hand-authored
+ *      post, not the drag-drop content-block builder,
+ *   7. write the entry + assets in one persistEntry call to the local proxy.
  *
  * Keep the transforms in sync with scripts/import-blog.mjs (two runtimes, one
- * behaviour — same pattern as preview-templates.js mirroring the site).
+ * behaviour — same pattern as preview-templates.js mirroring the site). The
+ * CLI script's header comment has the full reasoning for why the body is
+ * plain by default (not content blocks) and why raw <img> is self-closed
+ * rather than upgraded to Astro's <Image> component — both apply here too.
  *
  * Two backends: in local dev it writes via the decap-server proxy
  * (localhost:8081, `local_backend: true`); on the deployed site (no proxy) it
- * commits the .md + images in one commit via the GitHub Git Data API using the
- * signed-in CMS session's token. The post lands as a draft either way.
+ * commits the .mdx + images in one commit via the GitHub Git Data API using
+ * the signed-in CMS session's token. The post lands as a draft either way.
  */
 (function () {
   var PROXY = 'http://localhost:8081/api/v1';
@@ -27,6 +39,12 @@
 
   // ---- transforms (mirror scripts/import-blog.mjs) -----------------------
   var DEFAULT_IMAGE = 'https://static.infragistics.com/marketing/Website/blogs/infragistics-blog-icon.svg';
+  // Some source dialects (the legacy WordPress export) reference media by a
+  // root-relative path with no local copy alongside the article at all — e.g.
+  // `/community/cfs-filesystemfile/...`. Those paths are still live on the
+  // production site, so they're qualified with this origin rather than
+  // treated as broken/missing.
+  var PROD_ORIGIN = 'https://www.infragistics.com';
   var IMG_RE = /\.(png|jpe?g|gif|svg|webp|avif)$/i;
 
   var csv = function (v) {
@@ -38,6 +56,37 @@
     var out = {};
     for (var k in obj || {}) out[k.toLowerCase().replace(/\s+/g, '_')] = obj[k];
     return out;
+  }
+
+  // The WordPress-export dialect stores title/excerpt/etc. HTML-entity-encoded
+  // (a raw `post_title` column value, e.g. `Enabled &amp; Disabled`) — decoded
+  // here so the schema holds the actual character once; Astro's own HTML
+  // escaping re-encodes it exactly once at render time. Left undecoded, a `&`
+  // in a title renders as the double-escaped `&amp;amp;`.
+  var ENTITY_MAP = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+  function decodeEntities(str) {
+    if (typeof str !== 'string') return str;
+    return str.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, function (m, ent) {
+      if (ent.charAt(0) === '#') {
+        var code = ent.charAt(1).toLowerCase() === 'x' ? parseInt(ent.slice(2), 16) : parseInt(ent.slice(1), 10);
+        return isFinite(code) ? String.fromCodePoint(code) : m;
+      }
+      var key = ent.toLowerCase();
+      return key in ENTITY_MAP ? ENTITY_MAP[key] : m;
+    });
+  }
+  // Recurses into the whole parsed-frontmatter object (nested `seo: {...}`
+  // included) rather than patching each field the importer happens to read,
+  // so no field is missed by only decoding a hand-picked list.
+  function decodeEntitiesDeep(value) {
+    if (typeof value === 'string') return decodeEntities(value);
+    if (Array.isArray(value)) return value.map(decodeEntitiesDeep);
+    if (value && typeof value === 'object') {
+      var out = {};
+      for (var k in value) out[k] = decodeEntitiesDeep(value[k]);
+      return out;
+    }
+    return value;
   }
 
   // Lenient frontmatter parser for blocks that aren't valid YAML (e.g. a
@@ -125,15 +174,29 @@
   // data, falling back to the post's resolved title/description/hero/tags, so
   // an imported post always carries a full SEO set.
   // `resolved` = { title, description, ogImage, keywords[] }.
-  function buildSeo(data, structuredData, resolved) {
-    var kw = csv(data.focus_keywords);
+  // `resolveImageUrl` is passed in rather than closed over, since it needs the
+  // caller's `have`/`slug` (see normalize() below).
+  function buildSeo(data, structuredData, resolved, resolveImageUrl) {
+    // The WordPress-export dialect nests everything under a single `seo:`
+    // object instead of flat `seo_title`/`meta_description`/… keys — normKeys()
+    // only lowercases the TOP level, so this object's own keys (title,
+    // description, focusKeyword, ogImage, primaryCategory, canonical) survive
+    // exactly as authored. `canonical` is intentionally not read here: every
+    // post in this project (including ones that also exist on the production
+    // WordPress blog) uses a self-referencing canonical, computed in
+    // BaseLayout.astro, and this import keeps that same convention rather
+    // than introducing a one-off cross-domain override.
+    var seoBlock = data.seo || {};
+    var flatKw = csv(data.focus_keywords);
+    var nestedKw = seoBlock.focusKeyword || seoBlock.focus_keyword;
+    var kw = flatKw.length ? flatKw : (nestedKw ? [nestedKw] : []);
     var seo = {
-      title: data.seo_title || data.meta_title || resolved.title,
-      description: seoDesc(data.meta_description || data.seo_description || resolved.description),
-      ogImage: data.og_image || data.social_image || resolved.ogImage,
+      title: data.seo_title || data.meta_title || seoBlock.title || resolved.title,
+      description: seoDesc(data.meta_description || data.seo_description || seoBlock.description || resolved.description),
+      ogImage: resolveImageUrl(data.og_image || data.social_image || seoBlock.ogImage) || resolved.ogImage,
       keywords: kw.length ? kw : (resolved.keywords || []).slice(),
       structuredData: structuredData || undefined,
-      noindex: data.noindex === true || String(data.noindex).toLowerCase() === 'true',
+      noindex: data.noindex === true || String(data.noindex).toLowerCase() === 'true' || seoBlock.noindex === true,
     };
     Object.keys(seo).forEach(function (k) {
       var v = seo[k];
@@ -157,31 +220,45 @@
     return undefined;
   }
 
-  // Split body markdown into content blocks: a standalone image line becomes an
-  // `image` block; prose between images becomes `text` blocks, one per H2.
-  function splitIntoBlocks(md) {
-    var blocks = [];
-    var buf = [];
-    function flushText() {
-      var text = buf.join('\n').replace(/^\s+|\s+$/g, '');
-      buf = [];
-      if (!text) return;
-      text.split(/\n(?=## )/).forEach(function (seg) {
-        var s = seg.replace(/^\s*-{3,}\s*$/gm, '').replace(/^\s+|\s+$/g, '');
-        if (s) blocks.push({ type: 'text', body: s });
-      });
-    }
-    md.split(/\r?\n/).forEach(function (line) {
-      var m = line.match(/^\s*!\[([^\]]*)\]\(([^)\s]+)[^)]*\)\s*$/);
-      if (m) {
-        flushText();
-        blocks.push({ type: 'image', image: m[2], alt: m[1] || '' });
-      } else {
-        buf.push(line);
-      }
+  // MDX compiles the body as JSX, which — unlike HTML — requires void
+  // elements to self-close: an un-self-closed <img>/<br> is a hard parse
+  // error that fails the ENTIRE site build, not just this one post. Astro's
+  // <Image>/astro:assets is deliberately NOT used here — see
+  // scripts/import-blog.mjs's header comment: it requires an allowlist, and
+  // even an Infragistics-owned legacy path can 404 (confirmed directly), which
+  // would fail the whole build the same way an unclosed tag would.
+  function makeJsxSafe(text) {
+    text = text.replace(/<br\s*>/gi, '<br />').replace(/<hr\s*>/gi, '<hr />');
+    return text.replace(/<img\b([^>]*)>/gi, function (full, attrs) {
+      return /\/\s*$/.test(attrs) ? full : '<img' + attrs.replace(/\s*$/, '') + ' />';
     });
-    flushText();
-    return blocks;
+  }
+
+  // MDX reads a stray `{`/`}` in plain prose as a JS expression delimiter,
+  // which can fail the build the same way an unclosed tag does. Fenced (```)
+  // and inline (`) code spans are exempt — MDX treats their contents as a
+  // literal string, not JSX — so the text is split on those (keeping the
+  // delimiters via the capturing group) and only the non-code segments (the
+  // even indices) are escaped, using HTML entities so the character still
+  // displays correctly rather than vanishing.
+  function escapeStrayBraces(text) {
+    return text
+      .split(/(```[\s\S]*?```|`[^`\n]*`)/)
+      .map(function (part, i) {
+        return i % 2 === 0 ? part.replace(/\{/g, '&#123;').replace(/\}/g, '&#125;') : part;
+      })
+      .join('');
+  }
+
+  // A raw HTML <table> (as opposed to markdown-table syntax, which the
+  // `table` MDX-component override already wraps) doesn't go through that
+  // override at all — confirmed directly against the site: only a
+  // markdown-compiled `<table>` gets `.igd-table-wrap`, a raw one right next
+  // to it in the same post doesn't — so it's wrapped manually here.
+  function wrapRawHtmlTables(text) {
+    return text.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, function (m) {
+      return '<div class="igd-table-wrap">' + m + '</div>';
+    });
   }
 
   // `imageNames` is the set of image basenames found in the picked folder.
@@ -194,54 +271,106 @@
       try { fmData = window.jsyaml.load(fm[1]) || {}; }
       catch (e) { fmData = looseFrontmatter(fm[1]); }
     }
-    var data = normKeys(fmData);
-    var body = fm ? fm[2] : raw;
+    var data = decodeEntitiesDeep(normKeys(fmData));
+    var body = decodeEntities(fm ? fm[2] : raw);
     var slug = String(data.slug || topDir).trim();
 
-    // Rewrite image refs: real URLs kept, placeholders → default, a local path
-    // matched to a picked image by basename (or default if missing).
-    body = body.replace(/(!\[[^\]]*\]\()\s*([^)\s]+)([^)]*\))/g, function (m, pre, url, post) {
-      url = url.trim();
-      if (/^https?:\/\//i.test(url)) return pre + url + post;
-      if (isPlaceholderUrl(url)) return pre + DEFAULT_IMAGE + post;
+    // Resolve an image reference: a real URL is kept as-is, an already
+    // relocated /uploads/... path is kept, a placeholder becomes the default
+    // image, a local path is matched to a picked image by basename, any other
+    // root-relative path (a legacy media path with no local copy) is
+    // qualified with PROD_ORIGIN rather than lost, and anything else falls
+    // back to the default image.
+    function resolveImageUrl(url) {
+      url = String(url || '').trim();
+      if (!url) return undefined;
+      if (/^https?:\/\//i.test(url)) return url;
+      if (url.indexOf('/uploads/') === 0) return url;
+      if (isPlaceholderUrl(url)) return DEFAULT_IMAGE;
       var base = url.split(/[\\/]/).pop();
-      return pre + (have[base] ? '/uploads/' + slug + '/' + base : DEFAULT_IMAGE) + post;
+      if (have[base]) return '/uploads/' + slug + '/' + base;
+      if (url.charAt(0) === '/') return PROD_ORIGIN + url;
+      return DEFAULT_IMAGE;
+    }
+
+    body = body.replace(/(!\[[^\]]*\]\()\s*([^)\s]+)([^)]*\))/g, function (m, pre, url, post) {
+      return pre + resolveImageUrl(url) + post;
     });
 
     var structuredData = toSoftwareApplicationJsonLd(parseReleaseBlock(body));
     body = body.replace(/<!--[\s\S]*?-->/g, '');
+
+    // Normalize raw HTML widgets some source dialects embed directly in the
+    // body: a companion "expand/collapse" button some legacy tables ship with
+    // targets client-side JS this project doesn't have, so it's dropped; a
+    // raw <table>'s own wrapper div (a legacy Bootstrap-style container)
+    // references a CSS framework that isn't loaded here, so it's unwrapped —
+    // the table itself gets THIS project's `.igd-table-wrap` treatment below.
+    body = body.replace(/<button\b[^>]*\b(?:id|class)=["'][^"']*expand[^"']*["'][^>]*>[\s\S]*?<\/button>\s*/gi, '');
+    body = body.replace(/<div\b[^>]*>\s*(<table\b[\s\S]*?<\/table>)\s*<\/div>/gi, '$1');
+
     var leadingH1 = (body.match(/^\s*#\s+(.+?)\s*$/m) || [])[1];
     body = body.replace(/^\s*#\s+.*(\r?\n)+/, '');
 
-    var heroImage = data.heroimage || data.hero_image || null;
+    // `featuredimage` is the WordPress-export dialect's key (normKeys
+    // lowercases `featuredImage`); it's a real, already-fully-qualified or
+    // legacy-relative URL rather than a local file, hence resolveImageUrl
+    // rather than a raw copy.
+    var heroImage = data.heroimage || data.hero_image || data.featuredimage || null;
+    if (heroImage) heroImage = resolveImageUrl(heroImage);
     var firstImg = body.match(/!\[[^\]]*\]\(([^)\s]+)[^)]*\)/);
     if (!heroImage && firstImg) {
-      heroImage = firstImg[1];
+      heroImage = firstImg[1]; // already resolved — the body rewrite above already ran
       body = body.replace(firstImg[0], '').replace(/^\s+/, '');
     }
 
-    var excerpt = data._excerpt ? String(data._excerpt).replace(/^_+|_+$/g, '').trim() : undefined;
+    // Excerpt/description: prefer meta description, then a frontmatter
+    // _Excerpt or excerpt (strip _Excerpt's surrounding italic underscores),
+    // then the first prose paragraph.
+    var excerptRaw = data._excerpt != null ? data._excerpt : data.excerpt;
+    var excerpt = excerptRaw ? String(excerptRaw).replace(/^_+|_+$/g, '').trim() : undefined;
     var title = data.title || leadingH1 || slug;
     var description = data.description || data.meta_description || excerpt || firstParagraph(body) || '';
     var tags = Array.isArray(data.tags) ? data.tags : [];
     var resolvedHero = heroImage || DEFAULT_IMAGE;
+    // An explicit `section` wins; the WordPress-export dialect carries its
+    // category as `seo.primaryCategory` instead (its top-level `categories`
+    // list is consistently empty in that export, so it's a fallback of last
+    // resort).
+    var seoBlockForSection = data.seo || {};
+    var section =
+      data.section ||
+      seoBlockForSection.primaryCategory ||
+      (Array.isArray(data.categories) && data.categories.filter(Boolean)[0]) ||
+      'Uncategorized';
+    // `modified` (WordPress-export dialect) → updatedDate, so
+    // article:modified_time/og:updated_time reflect the post's real edit
+    // history instead of silently falling back to publishDate.
+    var updatedDate = data.modified || data.updateddate || undefined;
+
+    // Wrap any raw HTML table and make the body JSX-safe, now that
+    // description/excerpt derivation above is done reading the ORIGINAL body
+    // text (a wrapped table becomes a `<div class="igd-table-wrap">` line,
+    // which firstParagraph()'s skip-filter doesn't recognize as non-prose the
+    // way it recognizes a `|` table row).
+    body = wrapRawHtmlTables(body);
+    body = makeJsxSafe(body);
+    body = escapeStrayBraces(body);
 
     var out = {
       title: title,
       description: description,
       publishDate: data.publishdate || data.date || undefined,
+      updatedDate: updatedDate,
       draft: data.draft != null ? data.draft : String(data.status || '').toLowerCase() === 'draft',
       author: data.author || 'Infragistics',
       heroImage: heroImage || undefined,
-      section: data.section || 'Uncategorized',
+      section: section,
       tags: tags,
-      content: undefined,
       // Every SEO field populated — falls back to the post's own resolved
       // values, so the block is never sparse.
-      seo: buildSeo(data, structuredData, { title: title, description: description, ogImage: resolvedHero, keywords: tags }),
+      seo: buildSeo(data, structuredData, { title: title, description: description, ogImage: resolvedHero, keywords: tags }, resolveImageUrl),
     };
-    var content = splitIntoBlocks(body);
-    if (content.length) out.content = content;
     Object.keys(out).forEach(function (k) { if (out[k] === undefined) delete out[k]; });
 
     // noRefs: prevents js-yaml emitting &anchor/*alias when two fields (e.g.
@@ -249,8 +378,7 @@
     var fmStr = window.jsyaml
       .dump(out, { lineWidth: 100, quotingType: '"', forceQuotes: false, noRefs: true })
       .replace(/\s+$/, '');
-    // Body is empty — content lives in the `content` blocks.
-    var mdRaw = '---\n' + fmStr + '\n---\n';
+    var mdRaw = '---\n' + fmStr + '\n---\n\n' + body.replace(/^\s+|\s+$/g, '') + '\n';
     return { slug: slug, title: out.title, raw: mdRaw };
   }
 
@@ -341,7 +469,7 @@
     });
   }
 
-  // Deployed (e.g. Netlify): commit the .md + all images in ONE commit to
+  // Deployed (e.g. Netlify): commit the .mdx + all images in ONE commit to
   // `branch` via the GitHub Git Data API (blobs → tree → commit → update ref),
   // using the token from the signed-in CMS session. The post lands as a draft
   // (draft:true), so it's added but not published until an editor publishes it.

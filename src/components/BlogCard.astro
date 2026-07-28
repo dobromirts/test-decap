@@ -1,6 +1,6 @@
 ---
 /**
- * A single post card in the 3-up grid — mirrors `.item-article.card` on
+ * A single post card in the 3-up grid - mirrors `.item-article.card` on
  * infragistics.com/blogs: feature image, title, byline, clamped excerpt, and a
  * "Continue Reading" link pinned to the card's bottom edge.
  */
@@ -14,7 +14,7 @@ interface Props {
 const { post } = Astro.props;
 const image = resolvePostImage(post);
 const avatar = authorAvatar(post.data.author);
-// The fallback is a small logo, not a photo — `cover` would zoom/crop it into
+// The fallback is a small logo, not a photo - `cover` would zoom/crop it into
 // mush, so it gets a `contain`-on-a-tint treatment instead.
 const isFallback = image === DEFAULT_HERO_IMAGE;
 const dateFormat = { month: 'short', day: 'numeric', year: 'numeric' } as const;

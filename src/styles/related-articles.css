@@ -1,0 +1,33 @@
+/* Related articles + the footer band that wraps it. */
+.igd-post-footer { max-width: 76rem; margin: 0 auto; padding: 0 1.5rem 3rem; }
+.igd-related h2 { font-size: 1.5rem; margin: 0 0 1.5rem; }
+.igd-related__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+.igd-related__card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 1rem;
+}
+.igd-related__card a { text-decoration: none; color: inherit; }
+/* Same technique as the blog-index cards (.igd-blog-card__media-link): a
+   fixed-height container so the image is identical everywhere regardless of
+   the card's content, filled edge-to-edge rather than aspect-ratio-boxed. */
+.igd-related__media-link { display: block; height: 12rem; flex-shrink: 0; }
+.igd-related__media { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Fallback logo: `contain` on the navy hero tone instead of a cropped `cover`. */
+.igd-related__media--fallback { object-fit: contain; padding: 15% 25%; background: var(--hero-bg); }
+.igd-related__card h3 { font-size: 1.05rem; margin: 1rem 1rem 0.5rem; line-height: 1.3; }
+.igd-related__card a:hover h3 { color: var(--accent); }
+.igd-related__card p {
+  margin: 0 1rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  flex: 1;
+}
+.igd-related__card time { margin: 0 1rem; color: var(--muted); font-size: 0.8rem; }
+@media (max-width: 62rem) {
+  .igd-related__grid { grid-template-columns: 1fr; }
+}

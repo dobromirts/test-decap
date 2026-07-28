@@ -5,15 +5,16 @@ import 'igniteui-astro-components/styles/theme.scss';
 
 // The Ignite UI PALETTE (--ig-gray-*, --ig-primary-*, …). theme.scss above only
 // `@use`s igniteui-theming for its Sass functions, so it emits --igd-* docs
-// tokens and NOT a single --ig-* variable — which left every <igc-*> element on
-// the site unstyled. Dark to match global.css (`color-scheme: dark`), and it
+// tokens and NOT a single --ig-* variable - which left every <igc-*> element on
+// the site unstyled. Material/light is the default theme for every igc-*
+// component site-wide, matching global.css's own `color-scheme: light`, and
 // must match the variant passed to configureTheme() below.
-// NB: no `dist/` segment — the package's exports map already maps
+// NB: no `dist/` segment - the package's exports map already maps
 // "./tailwind/*" to "./dist/tailwind/*".
-import 'igniteui-theming/tailwind/themes/dark/bootstrap.css';
+import 'igniteui-theming/tailwind/themes/light/material.css';
 
 import '../styles/global.css';
-// Single source of truth for Columns / Grid / Bento — also loaded into the
+// Single source of truth for Columns / Grid / Bento - also loaded into the
 // Decap preview pane (registerPreviewStyle) so preview and page share one CSS.
 import '../styles/layout.css';
 import { getPublicImageSize } from '../lib/image-size';
@@ -102,7 +103,7 @@ const jsonLd = article
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {/* Titillium Web — the Infragistics brand typeface. Swap this <link> and the
+    {/* Titillium Web - the Infragistics brand typeface. Swap this <link> and the
         --ig-font-family in global.css together to change it. */}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -194,14 +195,12 @@ const jsonLd = article
     IgcCardHeaderComponent,
     IgcCardContentComponent,
     IgcCardActionsComponent,
-    IgcTreeComponent,
-    IgcTreeItemComponent,
   } from 'igniteui-webcomponents';
   // Selects each component's own compiled theme. Without this the elements
   // upgrade but adopt no theme, so they render structurally and unstyled even
   // when the palette is present. Variant must match the palette CSS imported
   // above, and the admin preview (src/admin-preview/igc-preview-entry.js).
-  configureTheme('bootstrap', 'dark');
+  configureTheme('material', 'light');
 
   defineComponents(
     IgcRatingComponent,
@@ -210,15 +209,13 @@ const jsonLd = article
     IgcCardHeaderComponent,
     IgcCardContentComponent,
     IgcCardActionsComponent,
-    IgcTreeComponent,
-    IgcTreeItemComponent,
   );
 </script>
 
 <script>
   // "Copy" button on every Shiki code block. No framework component to hang
-  // this off — the highlighted markup is static HTML from either the MDX body
-  // or a content block's markdown — so it's injected directly on load.
+  // this off - the highlighted markup is static HTML from either the MDX body
+  // or a content block's markdown - so it's injected directly on load.
   document.querySelectorAll<HTMLPreElement>('.prose pre').forEach((pre) => {
     const button = document.createElement('button');
     button.type = 'button';

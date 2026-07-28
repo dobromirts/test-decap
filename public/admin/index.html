@@ -169,7 +169,7 @@
         // No CSS injection here any more: preview-templates.js registers
         // /admin/igc-preview.css through CMS.registerPreviewStyle(), which is
         // Decap's supported route into the preview document. And no per-element
-        // colour overrides — configureTheme('bootstrap','light') in the bundle
+        // colour overrides — configureTheme('material','light') in the bundle
         // ships each component's own compiled theme, so they use library
         // defaults. This function now does one thing: get the definitions into
         // a document that lacks them.
@@ -277,20 +277,6 @@
           }
           return card;
         },
-        // Ignite UI tree with one item per comma-separated label.
-        tree: (doc, p) => {
-          const tree = doc.createElement('igc-tree');
-          String(p.items || '')
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean)
-            .forEach((label) => {
-              const item = doc.createElement('igc-tree-item');
-              item.setAttribute('label', label);
-              tree.appendChild(item);
-            });
-          return tree;
-        },
       };
 
       // Find un-hydrated markers in a document and replace their contents with
@@ -361,19 +347,6 @@
         toBlock: (obj) =>
           `<DocsAside type="${obj.type}"${obj.title ? ` title="${obj.title}"` : ''}>\n${obj.text}\n</DocsAside>`,
         toPreview: (obj) => `[DocsAside ${obj.type}] ${obj.title || ''}\n${obj.text}`,
-      });
-
-      CMS.registerEditorComponent({
-        id: 'platform-block',
-        label: 'Platform block',
-        fields: [
-          { name: 'for', label: 'Platforms (comma separated)', widget: 'string', default: 'React' },
-          { name: 'text', label: 'Text', widget: 'text' },
-        ],
-        pattern: /^<PlatformBlock for="(.*?)">\n([\s\S]*?)\n<\/PlatformBlock>$/,
-        fromBlock: (match) => ({ for: match[1], text: match[2] }),
-        toBlock: (obj) => `<PlatformBlock for="${obj.for}">\n${obj.text}\n</PlatformBlock>`,
-        toPreview: (obj) => `[PlatformBlock for=${obj.for}]\n${obj.text}`,
       });
 
       CMS.registerEditorComponent({
@@ -465,38 +438,6 @@
             : '') +
           `</igc-card>`,
         toPreview: (obj) => igcMarker('card', obj),
-      });
-
-      CMS.registerEditorComponent({
-        id: 'igc-tree',
-        label: 'Ignite UI Tree',
-        fields: [
-          {
-            name: 'items',
-            label: 'Items (comma separated)',
-            widget: 'string',
-            default: 'Getting started, Components, API reference',
-          },
-        ],
-        // Round-trips the flat item list; the builder splits it into tree items.
-        pattern: /^<igc-tree>((?:<igc-tree-item label="[^"]*"><\/igc-tree-item>)*)<\/igc-tree>$/,
-        fromBlock: (match) => {
-          const labels = [];
-          const re = /<igc-tree-item label="([^"]*)"><\/igc-tree-item>/g;
-          let m;
-          while ((m = re.exec(match[1]))) labels.push(m[1]);
-          return { items: labels.join(', ') };
-        },
-        toBlock: (obj) =>
-          `<igc-tree>` +
-          String(obj.items || '')
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean)
-            .map((label) => `<igc-tree-item label="${label}"></igc-tree-item>`)
-            .join('') +
-          `</igc-tree>`,
-        toPreview: (obj) => igcMarker('tree', obj),
       });
     </script>
 

@@ -1,18 +1,32 @@
 # GitHub backend. On the deployed Netlify site, sign-in is handled by Netlify's
 # built-in OAuth provider (Site configuration → Access control → OAuth → GitHub),
-# so no relay/base_url is needed. Each save becomes a commit/PR on `branch`.
+# so no relay/base_url is needed. Each save becomes a commit/PR targeting
+# `branch` below - never `main` directly. Promoting to production is a
+# separate, manually-opened `staging -> main` PR, outside Decap entirely.
 backend:
   name: github
   repo: dobromirts/test-decap
-  branch: main
+  branch: staging
+  # Custom commit-message templates so the git log reads cleanly
+  # ("content(blog): angular-vs-react - update" vs Decap's noisy default).
+  commit_messages:
+    create: 'content({{collection}}): {{slug}} - create'
+    update: 'content({{collection}}): {{slug}} - update'
+    delete: 'content({{collection}}): {{slug}} - delete'
+    uploadMedia: 'media: upload {{path}}'
+    deleteMedia: 'media: delete {{path}}'
+    openAuthoring: '{{message}}'
 
 # Local editing: run `npm run cms:proxy` (decap-server) in a second terminal.
 # This lets you edit content on your local file system without any auth, and
 # takes precedence over the github backend above when the proxy is reachable.
 local_backend: true
 
-# Editorial workflow = draft → in review → ready. Each entry becomes a
-# Pull Request on the Git backend. Editors approve/publish from the CMS UI.
+# Editorial workflow = draft → in review → ready. Each entry gets its own
+# `cms/blog/<slug>` branch (Decap's fixed, non-configurable naming - not
+# something to pre-create) and a Pull Request against `branch` above. Editors
+# move it through the workflow board and publish from the CMS UI; "Publish"
+# merges that PR into `staging` and deletes the branch.
 publish_mode: editorial_workflow
 
 media_folder: "public/uploads"
@@ -29,20 +43,29 @@ collections:
     slug: "{{fields.title | slugify}}"
     fields:
       - { label: Title, name: title, widget: string }
+      # `slug` is a reserved field name - when present and non-empty, Decap
+      # uses ITS value as the entry's filename/URL instead of evaluating the
+      # `slug:` template above, which stays as the fallback for everything
+      # left blank. The pattern enforces the format directly (lowercase,
+      # hyphens) rather than relying on how Decap sanitizes the raw value.
+      - name: slug
+        label: URL slug (optional - leave blank to auto-generate from the title)
+        widget: string
+        required: false
+        pattern: ['^[a-z0-9]+(-[a-z0-9]+)*$', 'Lowercase letters, numbers, and hyphens only, e.g. my-post-title - no spaces, capitals, or punctuation.']
       - { label: Description, name: description, widget: text, required: false }
       - { label: Publish date, name: publishDate, widget: datetime, required: false }
+      - { label: Last updated, name: updatedDate, widget: datetime, required: false, hint: 'Only set this if the post was substantively revised after publishing - feeds article:modified_time/og:updated_time.' }
       - { label: Draft, name: draft, widget: boolean, default: false }
       - { label: Author, name: author, widget: string, default: Infragistics, required: false }
-      # Defaults to the Infragistics blog icon — the same featured image the
+      # Defaults to the Infragistics blog icon - the same featured image the
       # production blog headers use. Replace per post with a custom hero.
       - label: Hero image
         name: heroImage
         widget: image
         required: false
         default: https://static.infragistics.com/marketing/Website/blogs/infragistics-blog-icon.svg
-      # A closed list, not free text: the blog index builds its category filter
-      # from this value. Editing the options here changes the taxonomy — the
-      # index derives its pills from the posts, so it follows automatically.
+      # A closed list, not free text: the blog index builds its category filter from this value.
       - label: Section
         name: section
         widget: select
@@ -91,42 +114,39 @@ collections:
           - { label: Structured data (JSON-LD), name: structuredData, widget: text, required: false }
           - { label: Hide from search engines (noindex), name: noindex, widget: boolean, default: false }
       # Block-based body builder (＋ Add → pick a block → drag to reorder).
-      #
-      # This exists because `widget: markdown` below is a single markdown STRING:
-      # its editor components are shortcodes inside that text, so there is no
-      # block handle to drag. The `list` widget is the only Decap widget with
-      # reordering, and `types` lets each item be a different block.
-      #
-      # If any blocks are added here the layout renders THESE and ignores the
-      # markdown body, so existing posts keep working untouched.
+      # Deliberately NOT pre-seeded with example blocks: a new post should
+      # default to the plain Body (markdown) field below, matching every
+      # imported post and the "Import article" button - the same "plain body
+      # unless someone explicitly wants blocks" convention scripts/
+      # import-blog.mjs uses (its --blocks flag is the equivalent opt-in). An
+      # editor who wants the drag-drop builder still gets it via ＋ Add here;
       - name: content
-        label: Content blocks
+        label: Content blocks (optional)
         widget: list
-        # Required — it's the only body surface now (the markdown body is removed),
-        # so "(optional)" is dropped from the label and an empty post can't save.
-        required: true
+        required: false
         # New-post template: a NEW entry opens pre-seeded with these blocks
         # (drag to reorder, edit each, ＋ Add more). Delete what you don't need.
-        default:
-          - type: text
-            body: >-
-              Write your intro paragraph here — a one- or two-sentence standfirst
-              that leads the post. It also seeds the excerpt/description.
-          - type: text
-            body: |-
-              ## First section
+        # default:
+        #   - type: text
+        #     body: >-
+        #       Write your intro paragraph here - a one or two-sentence standfirst
+        #       that leads the post. It also seeds the excerpt/description.
+        #   - type: text
+        #     body: |-
+        #       ## First section
 
-              Your content for the first section…
-          - type: text
-            body: |-
-              ## Second section
+        #       Your content for the first section…
+        #   - type: text
+        #     body: |-
+        #       ## Second section
 
-              More content…
-          - type: cta
-            headline: Ready to get started?
-            message: A short line encouraging the next step.
-            buttonText: Get started
-            buttonLink: https://www.infragistics.com
+        #       More content…
+        #   - type: cta
+        #     headline: Ready to get started?
+        #     message: A short line encouraging the next step.
+        #     buttonText: Get started
+        #     buttonLink: https://www.infragistics.com
+        default: []
         types:
           - name: text
             label: Text
@@ -134,7 +154,7 @@ collections:
             fields:
               # Plain-text widget (a real textarea), NOT `markdown`: Decap does
               # not honor `modes: ['raw']` on a markdown widget nested inside a
-              # typed list block — it falls back to the Slate rich-text editor,
+              # typed list block - it falls back to the Slate rich-text editor,
               # which locks up (read-only, toolbar disabled) when it loads
               # imported markdown. `text` is always editable; the site renders
               # the value as markdown via ContentBlocks → renderMarkdown.
@@ -161,7 +181,7 @@ collections:
           # a form per cell and can drag whole rows around.
           - name: columns
             label: Columns (side-by-side)
-            summary: 'Columns — {{fields.layout}}'
+            summary: 'Columns - {{fields.layout}}'
             fields:
               - name: layout
                 label: Layout
@@ -184,7 +204,7 @@ collections:
                 field: { name: body, label: Column content (markdown), widget: text }
           - name: grid
             label: Grid (equal cells)
-            summary: 'Grid — {{fields.columns}} columns'
+            summary: 'Grid - {{fields.columns}} columns'
             fields:
               - name: columns
                 label: Columns
@@ -206,11 +226,11 @@ collections:
                 widget: list
                 field: { name: body, label: Cell content (markdown), widget: text }
           # Bento: uniform grid where each tile can span extra columns/rows.
-          # Cells use `fields:` (plural) — unlike columns/grid — because a tile
+          # Cells use `fields:` (plural) - unlike columns/grid - because a tile
           # carries per-cell span settings, so each cell is an OBJECT.
           - name: bento
             label: Bento (spanning tiles)
-            summary: 'Bento — {{fields.columns}} columns'
+            summary: 'Bento - {{fields.columns}} columns'
             fields:
               - name: columns
                 label: Columns
@@ -276,66 +296,82 @@ collections:
               - { name: cta, label: Button label (optional), widget: string, required: false }
               - { name: href, label: Button link, widget: string, required: false, default: '#' }
 
-#       - label: Body (markdown — used only when there are no Content blocks above)
-#         name: body
-#         widget: markdown
-#         required: false
-#         # Raw markdown mode — the rich-text (Slate) editor's save-time serializer
-#         # emits an undefined node for some content -> React #130 on save. Raw
-#         # edits the string directly, so large pastes are safe.
-#         modes: ['raw']
-#         # Sanitize the preview HTML so a stray construct can't crash the pane.
-#         sanitize_preview: true
-#         # New-post template — Decap seeds the body of a NEW entry with this. It
-#         # mirrors src/content/_templates/infragistics-release-template.mdx MINUS
-#         # the STRUCTURED_RELEASE_METADATA comment (raw <!-- --> breaks the .mdx
-#         # build; that metadata lives in the SEO → Structured data field instead).
-#         default: |
-#           _Excerpt: One-paragraph standfirst — what shipped, who it is for, and the one upgrade note that matters._
-# 
-#           **What's new in PRODUCT NAME VERSION**
-# 
-#           - **Headline feature** — one line on what it does and why it matters.
-#           - **Second feature** — one line.
-#           - **Third feature** — one line.
-# 
-#           ⚠️ Breaking changes in VERSION: short summary (see below)
-#           📦 `npm install PACKAGE@VERSION`
-#           📄 [Full changelog](https://github.com/IgniteUI/REPO/releases)
-# 
-#           ---
-# 
-#           ## First Feature
-# 
-#           Lead sentence introducing the feature, then a short paragraph of context.
-# 
-#           ```shell
-#           npx PACKAGE command
-#           ```
-# 
-#           [Learn more ->](https://www.infragistics.com/)
-# 
-#           ---
-# 
-#           ## Breaking Changes & Migration
-# 
-#           **Short title of the breaking change (VERSION)**
-#           Affected: components / APIs. What changed: one or two sentences.
-#           Migration: what the reader must do (or "no action for existing projects").
-# 
-#           ---
-# 
-#           ## Install PRODUCT NAME VERSION
-# 
-#           ```shell
-#           npm install PACKAGE@VERSION
-#           ```
-# 
-#           ## Get Started
-# 
-#           One or two sentences on the recommended next step, then the CTAs.
-# 
-#           [Get Started ->](https://www.infragistics.com/) · [Full Release Notes](https://github.com/IgniteUI/REPO/releases)
+      - label: Body (markdown - used only when there are no Content blocks above)
+        name: body
+        widget: markdown
+        required: false
+        # `modes: ['raw']` back rather than re-debugging Slate's internals.
+        # Sanitize the preview HTML so a stray construct can't crash the pane.
+        sanitize_preview: true
+        # Blocks saving on two known-bad constructs that come from pasting a
+        # raw, un-imported article straight into this field (skipping
+        # import.js/import-blog.mjs, which already handle both):
+        #  1. An HTML comment (<!-- -->) - MDX has no such syntax; its parser
+        #     sees `<!` and expects a JSX tag name, so this fails the SITE
+        #     BUILD, not just the CMS, with an error far less clear than this.
+        #  2. A markdown image with a relative path (./assets/foo.png,
+        #     ../x.png, or a bare assets/foo.png) - this project's images
+        #     must live under public/uploads/ and be referenced as an
+        #     absolute /uploads/... path or a full https:// URL (upload via
+        #     the image picker, or fix the path by hand); a relative path
+        #     here can never resolve and 404s on the live page.
+        # Only Decap's own field-level `pattern` is available (one regex per
+        # field), so both checks are combined into one via alternation.
+        # NOTE: this only catches these two specific, always-safe-to-block
+        # cases - MDX has other strict-parsing edge cases (raw `<`/`{`/`}` in
+        # certain positions) a regex can't reliably pre-validate without
+        # false-positiving on legitimate prose.
+        pattern: ['^(?:(?!<!--|!\[[^\]]*\]\((?!https?:\/\/|\/)[^)]+\))[\s\S])*$', 'This field has a construct that will break the site: either an HTML comment (<!-- ... -->  - MDX does not support it; delete it or use {/* comment */} instead) or an image with a relative path (./assets/foo.png or similar - upload it via the image picker, or point it at /uploads/... or a full https:// URL instead).']
+        # New-post template - Decap seeds the body of a NEW entry with this. It
+        # mirrors src/content/_templates/infragistics-release-template.mdx MINUS
+        # the STRUCTURED_RELEASE_METADATA comment (raw <!-- --> breaks the .mdx
+        # build; that metadata lives in the SEO → Structured data field instead).
+        default: |
+          _Excerpt: One-paragraph standfirst - what shipped, who it is for, and the one upgrade note that matters._
+
+          **What's new in PRODUCT NAME VERSION**
+
+          - **Headline feature** - one line on what it does and why it matters.
+          - **Second feature** - one line.
+          - **Third feature** - one line.
+
+          ⚠️ Breaking changes in VERSION: short summary (see below)
+          📦 `npm install PACKAGE@VERSION`
+          📄 [Full changelog](https://github.com/IgniteUI/REPO/releases)
+
+          ---
+
+          ## First Feature
+
+          Lead sentence introducing the feature, then a short paragraph of context.
+
+          ```shell
+          npx PACKAGE command
+          ```
+
+          [Learn more ->](https://www.infragistics.com/)
+
+          ---
+
+          ## Breaking Changes & Migration
+
+          **Short title of the breaking change (VERSION)**
+          Affected: components / APIs. What changed: one or two sentences.
+          Migration: what the reader must do (or "no action for existing projects").
+
+          ---
+
+          ## Install PRODUCT NAME VERSION
+
+          ```shell
+          npm install PACKAGE@VERSION
+          ```
+
+          ## Get Started
+
+          One or two sentences on the recommended next step, then the CTAs.
+
+          [Get Started ->](https://www.infragistics.com/) · [Full Release Notes](https://github.com/IgniteUI/REPO/releases)
 
   # Gated long-form assets. The landing copy is ordinary MDX; the asset itself
   # is a `file` widget upload, served as a plain static file from public/.
@@ -364,7 +400,7 @@ collections:
           - Data Visualization
           - Productivity
       - { label: Cover image, name: coverImage, widget: image, required: false }
-      # `file`, not `image` — same upload mechanics, no image-type restriction,
+      # `file`, not `image` - same upload mechanics, no image-type restriction,
       # so this accepts the PDF.
       - { label: Whitepaper file (PDF), name: asset, widget: file, required: false }
       - { label: Page count, name: pageCount, widget: number, value_type: int, required: false }
@@ -386,8 +422,8 @@ collections:
           - { label: Hide from search engines (noindex), name: noindex, widget: boolean, default: false }
       - { label: Body, name: body, widget: markdown }
 
-  # Standalone marketing pages (About, Pricing, …). No date, author or section —
-  # a page is not an article — but the same markdown body.
+  # Standalone marketing pages (About, Pricing, …). No date, author or section -
+  # a page is not an article - but the same markdown body.
   - name: pages
     label: Pages
     label_singular: Page

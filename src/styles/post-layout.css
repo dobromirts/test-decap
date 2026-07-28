@@ -1,0 +1,139 @@
+/* Single-post page chrome: hero band + left TOC rail,
+   plus the share row and category pills that live alongside it. */
+main.igd-main--full { max-width: none; padding: 0; }
+
+.igd-post-layout {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+  display: grid;
+  /* TOC rail on the LEFT, article on the right; DOM stays content-first. */
+  grid-template-columns: 16rem minmax(0, 1fr);
+  gap: 3rem;
+  align-items: start;
+}
+.igd-post-body { min-width: 0; grid-column: 2; grid-row: 1; }
+.igd-post-aside {
+  position: sticky;
+  top: 2rem;
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* Boxed sidebar card - mirrors the real `.sidebar-card` (white box, subtle
+   border, internal scroll once the list outgrows the viewport). */
+.igd-toc {
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.125);
+  border-radius: 0.5rem;
+  padding: 1.75rem;
+  max-height: calc(100vh - 8rem);
+  overflow-y: auto;
+}
+.igd-toc__heading { font-weight: 600; margin: 0 0 0.75rem; font-size: 1rem; }
+.igd-toc ul { list-style: none; margin: 0; padding: 0; }
+.igd-toc__item { font-size: 0.875rem; line-height: 1.4; }
+.igd-toc__item:not(:last-child) { border-bottom: 1px solid rgba(0, 0, 0, 0.125); }
+.igd-toc__item a { display: block; padding: 0.6rem 0; }
+.igd-toc__item--sub a { padding-left: 0.85rem; }
+.igd-toc a { color: #212529; text-decoration: none; }
+.igd-toc a:hover { color: var(--accent); }
+.igd-toc a.is-active { color: var(--accent); font-weight: 600; }
+
+/* Post header band - mirrors the dark-navy `.blog-header` on
+   infragistics.com/blogs (navy background, white title/meta, small featured
+   image beside the text). */
+.igd-hero {
+  background: var(--hero-bg);
+  color: #fff;
+  padding: 2.5rem 1.5rem 2.75rem;
+}
+.igd-hero__inner { max-width: 72rem; margin: 0 auto; }
+.igd-hero__crumbs { font-size: 0.85rem; color: rgba(255, 255, 255, 0.7); margin-bottom: 1.5rem; }
+.igd-hero__crumbs a { color: #fff; text-decoration: none; }
+.igd-hero__crumbs a:hover { text-decoration: underline; }
+.igd-hero__sep { margin: 0 0.4rem; color: rgba(255, 255, 255, 0.5); }
+.igd-hero__current { color: rgba(255, 255, 255, 0.7); }
+.igd-hero__body { display: flex; gap: 2rem; align-items: center; }
+.igd-hero__media { flex: 0 0 auto; width: clamp(5rem, 12%, 8rem); }
+.igd-hero__media img { width: 100%; height: auto; display: block; }
+.igd-hero__text { flex: 1; min-width: 0; }
+.igd-hero__text h1 {
+  margin: 0 0 1rem;
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  line-height: 1.1;
+  color: #fff;
+  font-weight: 700;
+}
+.igd-hero__standfirst { margin: 0 0 1.25rem; font-size: 1.1rem; line-height: 1.5; color: rgba(255, 255, 255, 0.85); }
+.igd-hero__meta {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 1rem; font-size: 0.875rem; font-weight: 700; color: rgba(255, 255, 255, 0.85);
+}
+.igd-hero__author { display: inline-flex; align-items: center; gap: 0.5rem; }
+.igd-hero__avatar { width: 30px; height: 30px; border-radius: 50%; display: block; }
+.igd-hero__meta a { color: #fff; text-decoration: none; }
+.igd-hero__meta a:hover { text-decoration: underline; }
+
+/* Social share row - lives in the left sidebar below the TOC card, mirroring
+   the ShareThis row under the TOC on infragistics.com/blogs single posts. */
+.igd-share {
+  display: flex;
+  gap: 0.5rem;
+}
+.igd-share__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  background: transparent;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.igd-share__btn:hover {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Release template: category / tag pills at the foot of the article. */
+.igd-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 2.5rem 0 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+.igd-cats__pill {
+  display: inline-block;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.igd-cats__pill:hover { color: var(--accent); border-color: var(--accent); }
+
+@media (max-width: 62rem) {
+  .igd-post-layout { grid-template-columns: 1fr; }
+  .igd-post-body { grid-column: 1; grid-row: auto; }
+  .igd-post-aside { position: static; grid-column: 1; grid-row: auto; }
+  .igd-toc { max-height: none; }
+}
+@media (max-width: 48rem) {
+  .igd-hero__body { flex-direction: column; gap: 1.5rem; }
+  .igd-hero__media { flex: none; max-width: 10rem; }
+}

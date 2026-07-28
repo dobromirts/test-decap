@@ -1,0 +1,83 @@
+/* Styles for the small, self-contained pieces authored either as an MDX
+   component (DocsAside, ProductCard's image) or a Decap content-block type
+   (callout/image/cta - see content.config.ts's contentBlock union) - kept
+   together since they're all "one block, one bit of CSS" the same way. */
+
+/* DocsAside */
+.igd-aside {
+  display: flex;
+  gap: 0.75rem;
+  padding: 1rem 1.15rem;
+  border-radius: 0.6rem;
+  margin: 1.25rem 0;
+  border: 1px solid transparent;
+}
+.igd-aside__icon { font-size: 1.15rem; line-height: 1.4; }
+.igd-aside__title { display: block; font-weight: 700; margin-bottom: 0.25rem; }
+.igd-aside--note    { background: #eef4ff; border-color: #cfe0ff; }
+.igd-aside--info    { background: #e9f7f2; border-color: #bfe6d8; }
+.igd-aside--warning { background: #fff6e6; border-color: #ffe0a3; }
+
+/* Rating */
+.igd-rating { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; }
+.igd-rating__label { color: var(--muted); }
+
+/* Card */
+.igd-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  margin: 1.5rem 0;
+}
+.igd-card h3 { margin: 0 0 0.25rem; }
+.igd-card__subtitle { margin: 0 0 0.75rem; color: var(--muted); }
+.igd-card__actions { margin-top: 1rem; }
+
+/* Columns, Grid and Bento now live in `layout.css`, the single source of truth
+   shared by the page (BaseLayout.astro) and the Decap preview pane
+   (registerPreviewStyle in preview-templates.js). Editing geometry here would
+   reintroduce the drift between edit mode and the live page. */
+
+/* Native markdown images (Keystatic's built-in image button). The width/height
+   attributes are the real pixel size, so `height: auto` is required to keep the
+   aspect ratio while `max-width` scales it down to the column. */
+.igd-content-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.5rem 0;
+  border-radius: 0.4rem;
+}
+
+/* Figure - width/height on the <img> are the image's real pixel size, so the
+   browser reserves space; max-width on the <figure> sets the display size. */
+.igd-figure { margin: 1.5rem 0; }
+.igd-figure img { width: 100%; height: auto; display: block; border-radius: 0.4rem; }
+.igd-figure figcaption { color: var(--muted); font-size: 0.875rem; margin-top: 0.5rem; }
+.igd-figure--center { margin-inline: auto; }
+.igd-figure--center figcaption { text-align: center; }
+.igd-figure--left { margin-inline: 0 auto; }
+.igd-figure--right { margin-inline: auto 0; }
+.igd-figure--right figcaption { text-align: right; }
+
+/* CTA banner - the one content block with no existing component to reuse. */
+.igd-cta {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 0.6rem;
+  padding: 1.25rem 1.5rem;
+  margin: 2rem 0;
+}
+.igd-cta__headline { margin: 0 0 0.35rem; font-weight: 700; font-size: 1.1rem; }
+.igd-cta__msg { margin: 0 0 1rem; color: var(--muted); }
+.igd-cta__button {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
+  padding: 0.5rem 1.1rem;
+  border-radius: 0.4rem;
+  font-weight: 600;
+}

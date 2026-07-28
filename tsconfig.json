@@ -1,5 +1,10 @@
 {
   "extends": "astro/tsconfigs/strict",
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist"]
+  // public/ holds esbuild's bundled/minified output (igc-preview.js/.css,
+  // built FROM src/admin-preview/igc-preview-entry.js ,checking the bundle
+  // itself is pointless) and deliberately-vanilla ES5 browser scripts
+  // (import.js, preview-templates.js) not meant to be held to strict TS
+  // authoring rules, including them just drowns real errors in noise.
+  "exclude": ["dist", "public"]
 }

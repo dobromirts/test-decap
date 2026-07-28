@@ -1,6 +1,6 @@
 ---
 /**
- * The big lead-story card at the top of the blog index — mirrors
+ * The big lead-story card at the top of the blog index - mirrors
  * `.post-featured` on infragistics.com/blogs: the hero image fills the card
  * as a background photo, with a white text panel overlaid at the bottom-left.
  * Only ever the single most recent post, and only on page 1.
@@ -15,7 +15,7 @@ interface Props {
 const { post } = Astro.props;
 const image = resolvePostImage(post);
 const avatar = authorAvatar(post.data.author);
-// The fallback is a small logo, not a photo — `cover` would zoom/crop it into
+// The fallback is a small logo, not a photo - `cover` would zoom/crop it into
 // mush, so it gets its own modifier (contain, centered, on the navy hero tone)
 // instead of the real-photo treatment.
 const isFallback = image === DEFAULT_HERO_IMAGE;

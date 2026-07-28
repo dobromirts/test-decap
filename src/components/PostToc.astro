@@ -6,10 +6,10 @@
  * stamps a matching `id` on each heading, so the anchors resolve with no
  * extra work. A block-based post has no body for `render()` to read, so its
  * headings come from `extractContentHeadings()` instead (see
- * lib/content-headings.ts for why) — same shape, so this component doesn't
+ * lib/content-headings.ts for why) - same shape, so this component doesn't
  * need to know which source produced them.
  *
- * Only h2/h3 are listed — h1 is the title in the hero, h4+ is too granular.
+ * Only h2/h3 are listed - h1 is the title in the hero, h4+ is too granular.
  */
 import type { TocHeading } from '../lib/content-headings';
 

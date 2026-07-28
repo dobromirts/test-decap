@@ -1,0 +1,86 @@
+/* Markdown content typography - applies wherever `.prose` shows up, whether
+   an MDX body or a content block's rendered markdown. */
+
+/* Article images: never exceed the prose column, keep aspect ratio, and center.
+   The migrated posts use markdown images (plain <img> in .prose, no override),
+   so this is what caps their width to the article. */
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.5rem auto;
+  border-radius: 0.4rem;
+}
+
+/* Markdown tables - wrapped in `.igd-table-wrap` (by the `table` MDX-component
+   override for the plain body, and by a string-wrap in lib/render-markdown.ts
+   for content blocks - see both for why). The wrapper, not the table itself,
+   owns overflow/border/margin: `display: block` directly on a <table> breaks
+   its own table-layout box, so `width: 100%` stops filling the real content
+   width and the table just shrinks to its content instead. */
+.igd-table-wrap {
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.prose thead { background: var(--panel); }
+.prose th,
+.prose td {
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.prose thead th { font-weight: 700; border-bottom: 2px solid var(--border); white-space: nowrap; }
+.prose tbody tr:last-child td { border-bottom: 0; }
+.prose tbody tr:nth-child(even) { background: rgba(15, 23, 42, 0.02); }
+.prose tbody tr:hover { background: rgba(11, 111, 194, 0.05); }
+
+/* Fenced code blocks - Shiki (configured in astro.config.mjs + lib/shiki-theme.ts)
+   inlines its own token colors via `style`; this just gives the block itself
+   frame/spacing so it reads as a distinct element rather than a raw dump. */
+.prose pre {
+  position: relative;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 1.5rem 0;
+}
+.prose pre code { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
+
+/* "Copy" button injected into every code block by BaseLayout.astro's script. */
+.igd-copy-btn {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.igd-copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+.igd-copy-btn.is-copied { color: #fff; background: var(--accent); border-color: var(--accent); }
+.prose :not(pre) > code {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.875em;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+}

@@ -115,6 +115,10 @@ const blog = defineCollection({
     title: z.string(),
     description: z.string().optional(),
     publishDate: z.coerce.date().optional(),
+    // Real last-edit date, distinct from publishDate — feeds
+    // article:modified_time/og:updated_time (see BaseLayout.astro). Most posts
+    // have none and just fall back to publishDate for those tags.
+    updatedDate: z.coerce.date().nullable().optional(),
     draft: z.boolean().default(false),
     author: z.string().optional(),
     heroImage: z.string().nullable().optional(),

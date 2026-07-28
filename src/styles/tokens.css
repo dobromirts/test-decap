@@ -1,0 +1,16 @@
+:root {
+  /* Light Infragistics blog palette (matches infragistics.com/blogs). */
+  --bg: #ffffff;
+  --panel: #f5f7fa;
+  --text: #16181d;
+  --muted: #5b6472;
+  --border: #e3e7ee;
+  --accent: #0b6fc2;
+  /* Dark navy of the real blog-header band (infragistics.com/blogs). */
+  --hero-bg: #0a2045;
+  color-scheme: light;
+  /* Titillium Web - the Infragistics brand typeface, loaded in BaseLayout.astro.
+     Also points the Ignite UI web components at it. Swap here + the <link> to
+     change the site font. */
+  --ig-font-family: 'Titillium Web', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
